@@ -1,0 +1,212 @@
+
+import { useState } from "react";
+import {
+  Routes,
+  Route,
+  Navigate,
+  Outlet,
+  useOutletContext,
+  useLocation,
+  useNavigate
+} from "react-router-dom";
+
+import Login from "./pages/Login";
+import Signup from "./pages/Signup";
+
+import SuperAdminDashboard from "./Components/SuperAdminDashboard";
+import CompanyManagement from "./Components/CompanyManagement";
+import ShopManagement from "./Components/ShopManagement";
+import Inventory from "./Inventory";
+import PaymentManagement from "./Components/PaymentManagement";
+import FeatureManagement from "./Components/FeatureManagement";
+import Navbar from "./Components/Navbar";
+import Sidebar, { menuRoutes } from "./Components/Sidebar";
+
+
+import {
+  DashboardProvider,
+  useDashboardContext
+} from "./Components/DashboardContext";
+
+function DashboardLayout() {
+  const navigate = useNavigate();
+  const location = useLocation();
+
+  const {
+    openAddShop,
+    globalSearch,
+    setGlobalSearch,
+    lowStockProducts
+  } = useDashboardContext();
+
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [notificationOpen, setNotificationOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+
+  const activeMenu =
+    Object.keys(menuRoutes).find(
+      menu => menuRoutes[menu] === location.pathname
+    ) || "Dashboard";
+
+  return (
+    <div className="min-h-screen bg-slate-50">
+      <Sidebar
+        sidebarOpen={sidebarOpen}
+        setSidebarOpen={setSidebarOpen}
+        activeMenu={activeMenu}
+        navigate={navigate}
+      />
+
+      <div className="min-h-screen md:ml-[250px]">
+        <Navbar
+          sidebarOpen={sidebarOpen}
+          setSidebarOpen={setSidebarOpen}
+          globalSearch={globalSearch}
+          setGlobalSearch={setGlobalSearch}
+          openAddShop={openAddShop || (() => {})}
+          navigate={navigate}
+          notificationOpen={notificationOpen}
+          setNotificationOpen={setNotificationOpen}
+          lowStockProducts={lowStockProducts}
+          profileOpen={profileOpen}
+          setProfileOpen={setProfileOpen}
+        />
+
+        <main className="p-3 sm:p-6">
+          <Outlet />
+        </main>
+      </div>
+    </div>
+  );
+}
+
+function DashboardHomeRoute() {
+  const { renderDashboardHome } = useOutletContext();
+  return renderDashboardHome();
+}
+
+function CompanyRoute() {
+  const {
+    companies,
+    handleCompanySave,
+    handleUseCompany
+  } = useOutletContext();
+
+  return (
+    <CompanyManagement
+      companies={companies}
+      onSaveCompany={handleCompanySave}
+      onUseCompany={handleUseCompany}
+    />
+  );
+}
+
+function ShopRoute() {
+  const {
+    shops,
+    openAddShop,
+    openEditShop,
+    deleteShop
+  } = useOutletContext();
+
+  return (
+    <ShopManagement
+      shops={shops}
+      onAdd={openAddShop}
+      onEdit={openEditShop}
+      onDelete={deleteShop}
+    />
+  );
+}
+
+function SectionPlaceholder({ title }) {
+  return (
+    <div className="rounded-xl border border-slate-200 bg-white p-8">
+      <h2 className="text-xl font-bold text-slate-800">
+        {title}
+      </h2>
+
+      <p className="mt-2 text-sm text-slate-500">
+        This section will be developed soon.
+      </p>
+    </div>
+  );
+}
+
+function DashboardRoutes() {
+  return (
+    <DashboardProvider>
+      <DashboardLayout />
+    </DashboardProvider>
+  );
+}
+
+function App() {
+  return (
+    <Routes>
+      <Route
+        path="/"
+        element={<Navigate to="/login" replace />}
+      />
+
+      <Route path="/login" element={<Login />} />
+      <Route path="/signup" element={<Signup />} />
+
+      <Route element={<DashboardRoutes />}>
+        <Route element={<SuperAdminDashboard />}>
+          <Route
+            path="/dashboard"
+            element={<DashboardHomeRoute />}
+          />
+
+          <Route
+            path="/companies"
+            element={<CompanyRoute />}
+          />
+
+          <Route
+            path="/shops"
+            element={<ShopRoute />}
+          />
+
+          <Route
+            path="/inventory"
+            element={<Inventory />}
+          />
+          <Route
+  path="/payments"
+  element={<PaymentManagement />}
+/>
+
+<Route path="/features" element={<FeatureManagement />} />
+          <Route
+            path="/users"
+            element={<SectionPlaceholder title="User Management" />}
+          />
+
+          <Route
+            path="/subscriptions"
+            element={<SectionPlaceholder title="Subscriptions" />}
+          />
+
+          <Route
+            path="/reports"
+            element={<SectionPlaceholder title="Reports" />}
+          />
+
+          <Route
+            path="/settings"
+            element={<SectionPlaceholder title="Settings" />}
+          />
+        </Route>
+      </Route>
+
+      <Route
+        path="*"
+        element={<Navigate to="/login" replace />}
+      />
+    </Routes>
+  );
+}
+
+export default App;
