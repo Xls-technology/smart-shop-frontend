@@ -1,290 +1,695 @@
+import React, { useState } from 'react';
+import './companymanagement.css';
+import STATE_CITIES from './indiancities.json';
 
-import { useState } from "react";
-import { Search, Building2, ChevronDown, Store } from "lucide-react";
+const MAX_FILE_SIZE_BYTES = 2 * 1024 * 1024; // 2 MB
+const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
-function CompanyManagement({ companies = [], shops = [] }) {
-  const [search, setSearch] = useState("");
-  const [selectedCompany, setSelectedCompany] = useState(null);
-  const [dropdownOpen, setDropdownOpen] = useState(false);
+const INDIAN_STATES = [
+  'Andhra Pradesh',
+  'Arunachal Pradesh',
+  'Assam',
+  'Bihar',
+  'Chhattisgarh',
+  'Goa',
+  'Gujarat',
+  'Haryana',
+  'Himachal Pradesh',
+  'Jharkhand',
+  'Karnataka',
+  'Kerala',
+  'Madhya Pradesh',
+  'Maharashtra',
+  'Manipur',
+  'Meghalaya',
+  'Mizoram',
+  'Nagaland',
+  'Odisha',
+  'Punjab',
+  'Rajasthan',
+  'Sikkim',
+  'Tamil Nadu',
+  'Telangana',
+  'Tripura',
+  'Uttar Pradesh',
+  'Uttarakhand',
+  'West Bengal',
+];
 
-  const filteredCompanies = companies.filter((company) => {
-    const term = search.trim().toLowerCase();
+const initialFormState = {
+  shopStructure: 'single',
+  companyName: '',
+  gstNumber: '',
+  status: 'Active',
+  businessType: '',
+  panNumber: '',
+  logoFile: null,
+  logoName: '',
+  gstCertificateFile: null,
+  gstCertificateName: '',
+  ownerName: '',
+  phone: '+91 ',
+  email: '',
+  streetAddress: '',
+  city: '',
+  state: '',
+  pinCode: '',
+};
 
-    return (
-      (company.companyName || "").toLowerCase().includes(term) ||
-      (company.ownerName || "").toLowerCase().includes(term)
-    );
-  });
+const countWords = (text) => {
+  const trimmed = text.trim();
+  if (!trimmed) return 0;
+  return trimmed.split(/\s+/).length;
+};
 
-  const visibleCompanies = search.trim()
-    ? filteredCompanies
-    : filteredCompanies.slice(0, 5);
+export default function CompanyManagement() {
+  const [companies, setCompanies] = useState([]);
+  const [isFormOpen, setIsFormOpen] = useState(false);
+  const [formData, setFormData] = useState(initialFormState);
+  const [errors, setErrors] = useState({});
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const companyShops = selectedCompany
-    ? shops.filter((shop) => {
-        const shopCompanyId = String(shop.companyId ?? "");
-        const selectedCompanyId = String(selectedCompany.id ?? "");
+  const normalizedCityMap = Object.fromEntries(
+    Object.entries(STATE_CITIES || {}).map(([stateKey, cityList]) => [
+      stateKey.trim().toLowerCase(),
+      Array.isArray(cityList) ? cityList : [],
+    ])
+  );
 
-        if (shopCompanyId && selectedCompanyId) {
-          return shopCompanyId === selectedCompanyId;
-        }
-
-        return (
-          (shop.companyName || "").trim().toLowerCase() ===
-          (selectedCompany.companyName || "").trim().toLowerCase()
-        );
-      })
+  const availableCities = formData.state
+    ? normalizedCityMap[formData.state.trim().toLowerCase()] || []
     : [];
 
-  const getCompanyId = (company, index) =>
-    company.id ?? company._id ?? index;
-
-  const handleSelect = (company) => {
-    setSelectedCompany(company);
-    setSearch(company.companyName || "");
-    setDropdownOpen(false);
+  const handleOpenForm = () => {
+    setFormData(initialFormState);
+    setErrors({});
+    setIsFormOpen(true);
   };
 
-  const formatDate = (date) => {
-    if (!date) return "-";
-
-    const parsedDate = new Date(date);
-
-    if (Number.isNaN(parsedDate.getTime())) return "-";
-
-    return parsedDate.toLocaleDateString("en-IN");
+  const handleCloseForm = () => {
+    setIsFormOpen(false);
+    setErrors({});
   };
+
+  const validateField = (name, value, currentForm = formData) => {
+    if (name === 'phone') {
+      const digitsOnly = value.replace(/^\+91\s*/, '').replace(/\D/g, '');
+      if (!digitsOnly) return 'Phone number is required.';
+      if (digitsOnly.length < 10) return 'Phone number must be at least 10 digits.';
+      return '';
+    }
+
+    if (name === 'email') {
+      if (!value.trim()) return 'Email is required.';
+      if (!value.includes('@') || !value.toLowerCase().endsWith('.com')) {
+        return 'Email must include "@" and end with ".com".';
+      }
+      if (!/^[^\s@]+@[^\s@]+\.com$/i.test(value.trim())) {
+        return 'Please enter a valid email address ending with ".com".';
+      }
+      return '';
+    }
+
+    if (name === 'pinCode') {
+      const cleaned = value.trim();
+      if (!cleaned) return 'PIN Code is required.';
+      if (!/^\d+$/.test(cleaned)) {
+        return 'Only numeric values (0–9) are allowed with no spaces or special characters.';
+      }
+      if (!/^[1-9]/.test(cleaned)) {
+        return 'The first digit of PIN Code must be between 1 and 9.';
+      }
+      if (cleaned.length !== 6) {
+        return 'PIN Code must contain exactly 6 digits.';
+      }
+      return '';
+    }
+
+    if (['streetAddress', 'city', 'state', 'pinCode'].includes(name)) {
+      const combinedAddress = [
+        currentForm.streetAddress,
+        currentForm.city,
+        currentForm.state,
+        currentForm.pinCode,
+      ]
+        .join(' ')
+        .trim();
+
+      if (countWords(combinedAddress) > 50) {
+        return 'Address cannot exceed 50 words.';
+      }
+      return '';
+    }
+
+    return '';
+  };
+
+  const validateAll = (data) => {
+    const nextErrors = { ...errors };
+
+    const phoneErr = validateField('phone', data.phone, data);
+    if (phoneErr) nextErrors.phone = phoneErr;
+    else delete nextErrors.phone;
+
+    const emailErr = validateField('email', data.email, data);
+    if (emailErr) nextErrors.email = emailErr;
+    else delete nextErrors.email;
+
+    const pinErr = validateField('pinCode', data.pinCode, data);
+    if (pinErr) nextErrors.pinCode = pinErr;
+    else delete nextErrors.pinCode;
+
+    const addressErr = validateField('streetAddress', data.streetAddress, data);
+    if (addressErr) nextErrors.address = addressErr;
+    else delete nextErrors.address;
+
+    if (data.logoFile && data.logoFile.size > MAX_FILE_SIZE_BYTES) {
+      nextErrors.logoError = 'Company Logo size must be 2 MB or less.';
+    }
+
+    if (data.gstCertificateFile && data.gstCertificateFile.size > MAX_FILE_SIZE_BYTES) {
+      nextErrors.gstCertificateError = 'GST Certificate size must be 2 MB or less.';
+    }
+
+    return Object.fromEntries(
+      Object.entries(nextErrors).filter(([, msg]) => Boolean(msg))
+    );
+  };
+
+  const handleChange = (e) => {
+    const { name, value } = e.target;
+    let nextValue = value;
+
+    if (name === 'phone') {
+      const rawAfter91 = value.startsWith('+91') ? value.slice(3) : value;
+      const digitsOnly = rawAfter91.replace(/\D/g, '');
+      nextValue = `+91 ${digitsOnly}`;
+    } else if (name === 'pinCode') {
+      nextValue = value.replace(/\D/g, '').slice(0, 6);
+    }
+
+    const updatedForm = {
+      ...formData,
+      [name]: nextValue,
+      ...(name === 'state' ? { city: '' } : {}),
+    };
+    setFormData(updatedForm);
+
+    if (name === 'phone') {
+      const digitsOnly = nextValue.replace(/^\+91\s*/, '');
+      setErrors((prev) => ({
+        ...prev,
+        phone: digitsOnly.length >= 10 ? '' : prev.phone,
+      }));
+    } else if (name === 'email') {
+      setErrors((prev) => ({
+        ...prev,
+        email: validateField('email', nextValue, updatedForm),
+      }));
+    } else if (name === 'pinCode') {
+      setErrors((prev) => ({
+        ...prev,
+        pinCode: validateField('pinCode', nextValue, updatedForm),
+        address: validateField('pinCode', nextValue, updatedForm),
+      }));
+    } else if (['streetAddress', 'city', 'state'].includes(name)) {
+      setErrors((prev) => ({
+        ...prev,
+        address: validateField(name, nextValue, updatedForm),
+      }));
+    }
+  };
+
+  const handleBlur = (e) => {
+    const { name, value } = e.target;
+    if (name === 'phone' || name === 'email' || name === 'pinCode') {
+      const msg = validateField(name, value, formData);
+      setErrors((prev) => ({ ...prev, [name]: msg }));
+    }
+  };
+
+  const handleFileChange = (e, fileKey, nameKey, errorKey, label) => {
+    const file = e.target.files?.[0];
+    if (!file) {
+      setFormData((prev) => ({ ...prev, [fileKey]: null, [nameKey]: '' }));
+      setErrors((prev) => ({ ...prev, [errorKey]: '' }));
+      return;
+    }
+
+    if (file.size > MAX_FILE_SIZE_BYTES) {
+      e.target.value = '';
+      setFormData((prev) => ({ ...prev, [fileKey]: null, [nameKey]: '' }));
+      setErrors((prev) => ({
+        ...prev,
+        [errorKey]: `${label} size must be 2 MB or less.`,
+      }));
+      return;
+    }
+
+    setErrors((prev) => ({ ...prev, [errorKey]: '' }));
+    setFormData((prev) => ({ ...prev, [fileKey]: file, [nameKey]: file.name }));
+  };
+
+  const handleSaveCompany = async (e) => {
+    e.preventDefault();
+    if (!formData.companyName.trim() || !formData.ownerName.trim()) return;
+
+    const validationErrors = validateAll(formData);
+    setErrors(validationErrors);
+    if (Object.keys(validationErrors).length > 0) return;
+
+    const payload = new FormData();
+    payload.append('shopStructure', formData.shopStructure);
+    payload.append('companyName', formData.companyName.trim());
+    payload.append('gstNumber', formData.gstNumber.trim());
+    payload.append('status', formData.status);
+    payload.append('businessType', formData.businessType);
+    payload.append('panNumber', formData.panNumber.trim());
+    payload.append('ownerName', formData.ownerName.trim());
+    payload.append('phone', formData.phone.trim());
+    payload.append('email', formData.email.trim());
+    payload.append('streetAddress', formData.streetAddress.trim());
+    payload.append('city', formData.city);
+    payload.append('state', formData.state);
+    payload.append('pinCode', formData.pinCode.trim());
+
+    if (formData.logoFile) {
+      payload.append('logo', formData.logoFile);
+    }
+    if (formData.gstCertificateFile) {
+      payload.append('gstCertificate', formData.gstCertificateFile);
+    }
+
+    setIsSubmitting(true);
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/companies`, {
+        method: 'POST',
+        body: payload,
+      });
+      const data = await response.json();
+
+      if (!response.ok) {
+        setErrors((prev) => ({
+          ...prev,
+          submitError: data.message || 'Failed to save company on server.',
+        }));
+        return;
+      }
+
+      const savedCompany = data.company || {
+        ...formData,
+        id: data.id || Date.now(),
+        shopsCount: formData.shopStructure === 'single' ? 1 : 2,
+      };
+
+      setCompanies((prev) => [savedCompany, ...prev]);
+      setIsFormOpen(false);
+      setErrors({});
+    } catch (error) {
+      setErrors((prev) => ({
+        ...prev,
+        submitError: 'Network error while saving company.',
+      }));
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const totalAddressWords = countWords(
+    [formData.streetAddress, formData.city, formData.state, formData.pinCode].join(' ')
+  );
 
   return (
-    <div>
-      {/* PAGE HEADING */}
-      <div className="mb-6">
-        <h2 className="text-2xl font-bold text-slate-900">
-          All Registered Companies Details
-        </h2>
-
-        <p className="mt-1 text-sm text-slate-500">
-          Search and select a company to view its details and registered shops.
-        </p>
+    <div className="cm-container">
+      <div className="cm-header">
+        <h2>Registered Companies</h2>
+        <button type="button" className="cm-btn cm-btn-primary" onClick={handleOpenForm}>
+          Add Form
+        </button>
       </div>
 
-      {/* SEARCHABLE COMPANY DROPDOWN */}
-      <div className="rounded-xl border bg-white p-5 shadow-sm">
-        <label className="mb-2 block text-sm font-semibold text-slate-700">
-          Select Company
-        </label>
-
-        <div className="relative">
-          <Search
-            size={18}
-            className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-          />
-
-          <input
-            type="text"
-            value={search}
-            placeholder="Search company name or owner name..."
-            onFocus={() => setDropdownOpen(true)}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              setSelectedCompany(null);
-              setDropdownOpen(true);
-            }}
-            className="w-full rounded-lg border py-3 pl-10 pr-12 text-sm outline-none focus:border-orange-400"
-          />
-
-          <button
-            type="button"
-            aria-label="Toggle company dropdown"
-            onClick={() => setDropdownOpen((open) => !open)}
-            className="absolute right-3 top-1/2 -translate-y-1/2 rounded p-1 text-slate-500 hover:bg-slate-100"
-          >
-            <ChevronDown
-              size={20}
-              className={`transition-transform ${
-                dropdownOpen ? "rotate-180" : ""
-              }`}
-            />
-          </button>
-
-          {dropdownOpen && (
-            <>
-              <button
-                type="button"
-                aria-label="Close company dropdown"
-                className="fixed inset-0 z-10 cursor-default"
-                onClick={() => setDropdownOpen(false)}
-              />
-
-              <div className="absolute left-0 right-0 top-full z-20 mt-1 max-h-64 overflow-y-auto rounded-lg border bg-white shadow-lg">
-                {visibleCompanies.length > 0 ? (
-                  visibleCompanies.map((company, index) => (
-                    <button
-                      type="button"
-                      key={getCompanyId(company, index)}
-                      onClick={() => handleSelect(company)}
-                      className="w-full border-b px-4 py-3 text-left text-sm last:border-b-0 hover:bg-orange-50"
-                    >
-                      <span className="block font-semibold text-slate-800">
-                        {company.companyName || "Unnamed Company"}
-                      </span>
-
-                      <span className="mt-1 block text-xs text-slate-500">
-                        Owner: {company.ownerName || "-"}
-                      </span>
-                    </button>
-                  ))
-                ) : (
-                  <p className="p-4 text-sm text-slate-500">
-                    No company found.
-                  </p>
-                )}
-              </div>
-            </>
-          )}
+      <div className="cm-card">
+        <div className="cm-subbar">Company Type Setup</div>
+        <div className="cm-table-wrap">
+          <table className="cm-table">
+            <thead>
+              <tr>
+                <th>Company</th>
+                <th>Owner</th>
+                <th>Shops</th>
+                <th>GSTIN</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {companies.length === 0 ? (
+                <tr>
+                  <td colSpan="5" className="cm-empty">
+                    No companies registered yet.
+                  </td>
+                </tr>
+              ) : (
+                companies.map((company) => (
+                  <tr key={company.id}>
+                    <td>{company.companyName}</td>
+                    <td>{company.ownerName}</td>
+                    <td>{company.shopsCount}</td>
+                    <td>{company.gstNumber || '-'}</td>
+                    <td>{company.status}</td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
         </div>
-
-        <p className="mt-2 text-xs text-slate-400">
-          {search.trim()
-            ? `${filteredCompanies.length} matching companies found`
-            : `Showing first 5 of ${companies.length} companies. Search to find others.`}
-        </p>
       </div>
 
-      {/* SELECTED COMPANY DETAILS */}
-      {selectedCompany && (
-        <>
-          <div className="mt-6 rounded-xl border bg-white p-5 shadow-sm">
-            <div className="mb-5 flex items-center gap-3 border-b pb-4">
-              <div className="rounded-lg bg-orange-50 p-3">
-                <Building2 size={22} className="text-orange-500" />
+      {isFormOpen && (
+        <div className="cm-backdrop" onClick={handleCloseForm}>
+          <div className="cm-drawer" onClick={(e) => e.stopPropagation()}>
+            <div className="cm-drawer-header">
+              <div className="cm-drawer-title-group">
+                <button
+                  type="button"
+                  className="cm-close-btn cm-close-btn-orange"
+                  onClick={handleCloseForm}
+                  aria-label="Close Add New Company form"
+                >
+                  ✕
+                </button>
+                <h3>Add New Company</h3>
+              </div>
+            </div>
+
+            <form id="cmAddForm" className="cm-drawer-body" onSubmit={handleSaveCompany} noValidate>
+              <div>
+                <h4 className="cm-section-title">Shop Setup</h4>
+                <div className="cm-radio-row">
+                  <label
+                    className={`cm-radio-label ${
+                      formData.shopStructure === 'single' ? 'active' : ''
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="shopStructure"
+                      value="single"
+                      checked={formData.shopStructure === 'single'}
+                      onChange={handleChange}
+                    />
+                    Single Shop
+                  </label>
+                  <label
+                    className={`cm-radio-label ${
+                      formData.shopStructure === 'multiple' ? 'active' : ''
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="shopStructure"
+                      value="multiple"
+                      checked={formData.shopStructure === 'multiple'}
+                      onChange={handleChange}
+                    />
+                    Multiple Shops
+                  </label>
+                </div>
               </div>
 
               <div>
-                <h3 className="text-lg font-bold text-slate-900">
-                  {selectedCompany.companyName || "-"}
-                </h3>
-
-                <p className="text-xs text-slate-500">
-                  Company Details
-                </p>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              {[
-                ["Owner Name", selectedCompany.ownerName],
-                ["Phone", selectedCompany.phone],
-                ["Email", selectedCompany.email],
-                ["Address", selectedCompany.address],
-                ["GST Number", selectedCompany.gst],
-                ["Status", selectedCompany.status],
-              ].map(([label, value]) => (
-                <div key={label}>
-                  <p className="mb-1 text-xs text-slate-500">
-                    {label}
-                  </p>
-
-                  <p className="break-words text-sm font-semibold text-slate-800">
-                    {value || "-"}
-                  </p>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* COMPANY SHOPS */}
-          <div className="mt-6 rounded-xl border bg-white p-5 shadow-sm">
-            <div className="mb-5 flex items-center justify-between gap-3 border-b pb-4">
-              <div className="flex items-center gap-3">
-                <div className="rounded-lg bg-orange-50 p-3">
-                  <Store size={22} className="text-orange-500" />
-                </div>
-
-                <div>
-                  <h3 className="text-lg font-bold text-slate-900">
-                    Registered Shops
-                  </h3>
-
-                  <p className="text-xs text-slate-500">
-                    Shops registered under this company
-                  </p>
-                </div>
-              </div>
-
-              <span className="rounded-full bg-orange-50 px-3 py-1 text-sm font-semibold text-orange-600">
-                {companyShops.length} Shops
-              </span>
-            </div>
-
-            {companyShops.length > 0 ? (
-              <div className="space-y-4">
-                {companyShops.map((shop, index) => (
-                  <div
-                    key={shop.id ?? shop._id ?? index}
-                    className="rounded-lg border border-slate-200 p-4"
-                  >
-                    <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-                      <h4 className="font-bold text-slate-800">
-                        {shop.shopName || shop.name || "Unnamed Shop"}
-                      </h4>
-
-                      <span
-                        className={`rounded-full px-3 py-1 text-xs font-semibold ${
-                          shop.status === "Active"
-                            ? "bg-green-50 text-green-600"
-                            : shop.status === "Inactive"
-                            ? "bg-red-50 text-red-600"
-                            : "bg-yellow-50 text-yellow-700"
-                        }`}
-                      >
-                        {shop.status || "Pending"}
-                      </span>
-                    </div>
-
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                      {[
-                        ["Owner Name", shop.owner || shop.ownerName],
-                        ["Email", shop.email],
-                        ["Phone", shop.phone],
-                        ["Address", shop.address],
-                        ["GST Number", shop.gst],
-                        [
-                          "Registration Date",
-                          formatDate(shop.registrationDate || shop.createdAt),
-                        ],
-                      ].map(([label, value]) => (
-                        <div key={label}>
-                          <p className="mb-1 text-xs text-slate-500">
-                            {label}
-                          </p>
-
-                          <p className="break-words text-sm font-semibold text-slate-800">
-                            {value || "-"}
-                          </p>
-                        </div>
-                      ))}
-                    </div>
+                <h4 className="cm-section-title">Company Info</h4>
+                <div className="cm-grid-3">
+                  <div className="cm-field">
+                    <label>
+                      Company Name <span className="cm-req">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      name="companyName"
+                      placeholder="Company Name"
+                      value={formData.companyName}
+                      onChange={handleChange}
+                      required
+                    />
                   </div>
-                ))}
-              </div>
-            ) : (
-              <p className="py-6 text-center text-sm text-slate-500">
-                No shops registered under this company.
-              </p>
-            )}
-          </div>
-        </>
-      )}
 
-      {/* NO COMPANIES MESSAGE */}
-      {companies.length === 0 && (
-        <div className="mt-6 rounded-xl border bg-white p-6 text-center text-sm text-slate-500">
-          No registered companies available.
+                  <div className="cm-field">
+                    <label>GST Number</label>
+                    <input
+                      type="text"
+                      name="gstNumber"
+                      placeholder="GST Number"
+                      value={formData.gstNumber}
+                      onChange={handleChange}
+                    />
+                  </div>
+
+                  <div className="cm-field">
+                    <label>Status</label>
+                    <select name="status" value={formData.status} onChange={handleChange}>
+                      <option value="Active">Active</option>
+                      <option value="Inactive">Inactive</option>
+                    </select>
+                  </div>
+
+                  <div className="cm-field">
+                    <label>Business Type</label>
+                    <select
+                      name="businessType"
+                      value={formData.businessType}
+                      onChange={handleChange}
+                    >
+                      <option value="">Select Business Type</option>
+                      <option value="Retail">Retail</option>
+                      <option value="Wholesale">Wholesale</option>
+                    </select>
+                  </div>
+
+                  <div className="cm-field">
+                    <label>PAN</label>
+                    <input
+                      type="text"
+                      name="panNumber"
+                      placeholder="PAN"
+                      value={formData.panNumber}
+                      onChange={handleChange}
+                    />
+                  </div>
+
+                  <div className="cm-field">
+                    <label>Company Logo (Max 2 MB)</label>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={(e) =>
+                        handleFileChange(e, 'logoFile', 'logoName', 'logoError', 'Company Logo')
+                      }
+                    />
+                    {errors.logoError && (
+                      <span style={{ color: '#dc2626', fontSize: '12px' }}>
+                        {errors.logoError}
+                      </span>
+                    )}
+                    {!errors.logoError && formData.logoName && <span>{formData.logoName}</span>}
+                  </div>
+
+                  <div className="cm-field">
+                    <label>GST Certificate (Max 2 MB)</label>
+                    <input
+                      type="file"
+                      accept="image/*,.pdf"
+                      onChange={(e) =>
+                        handleFileChange(
+                          e,
+                          'gstCertificateFile',
+                          'gstCertificateName',
+                          'gstCertificateError',
+                          'GST Certificate'
+                        )
+                      }
+                    />
+                    {errors.gstCertificateError && (
+                      <span style={{ color: '#dc2626', fontSize: '12px' }}>
+                        {errors.gstCertificateError}
+                      </span>
+                    )}
+                    {!errors.gstCertificateError && formData.gstCertificateName && (
+                      <span>{formData.gstCertificateName}</span>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <h4 className="cm-section-title">Contact Info</h4>
+                <div className="cm-grid-3">
+                  <div className="cm-field">
+                    <label>
+                      Owner Name <span className="cm-req">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      name="ownerName"
+                      placeholder="Owner Name"
+                      value={formData.ownerName}
+                      onChange={handleChange}
+                      required
+                    />
+                  </div>
+
+                  <div className="cm-field">
+                    <label>
+                      Phone <span className="cm-req">*</span>
+                    </label>
+                    <input
+                      type="tel"
+                      name="phone"
+                      inputMode="numeric"
+                      placeholder="+91 10-digit Phone"
+                      value={formData.phone}
+                      onChange={handleChange}
+                      onBlur={handleBlur}
+                      required
+                    />
+                    {errors.phone && (
+                      <span style={{ color: '#dc2626', fontSize: '12px' }}>{errors.phone}</span>
+                    )}
+                  </div>
+
+                  <div className="cm-field">
+                    <label>
+                      Email <span className="cm-req">*</span>
+                    </label>
+                    <input
+                      type="email"
+                      name="email"
+                      placeholder="name@example.com"
+                      value={formData.email}
+                      onChange={handleChange}
+                      onBlur={handleBlur}
+                      required
+                    />
+                    {errors.email && (
+                      <span style={{ color: '#dc2626', fontSize: '12px' }}>{errors.email}</span>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <h4 className="cm-section-title">Address</h4>
+                <div className="cm-grid-3">
+                  <div className="cm-field cm-span-3">
+                    <label>Street Address</label>
+                    <input
+                      type="text"
+                      name="streetAddress"
+                      placeholder="Street Address"
+                      value={formData.streetAddress}
+                      onChange={handleChange}
+                    />
+                  </div>
+
+                  <div className="cm-field">
+                    <label>State</label>
+                    <select name="state" value={formData.state} onChange={handleChange}>
+                      <option value="">Select State</option>
+                      {INDIAN_STATES.map((st) => (
+                        <option key={st} value={st}>
+                          {st}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="cm-field">
+                    <label>City</label>
+                    <select
+                      name="city"
+                      value={formData.city}
+                      onChange={handleChange}
+                      disabled={!formData.state}
+                    >
+                      <option value="">
+                        {!formData.state
+                          ? 'Select State First'
+                          : availableCities.length > 0
+                            ? 'Select City'
+                            : 'No Cities Found'}
+                      </option>
+                      {availableCities.map((ct, idx) => (
+                        <option key={`${ct}-${idx}`} value={ct}>
+                          {ct}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="cm-field">
+                    <label>
+                      PIN Code <span className="cm-req">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      name="pinCode"
+                      inputMode="numeric"
+                      maxLength={6}
+                      placeholder="6-digit PIN Code"
+                      value={formData.pinCode}
+                      onChange={handleChange}
+                      onBlur={handleBlur}
+                      required
+                    />
+                    {errors.pinCode && (
+                      <span style={{ color: '#dc2626', fontSize: '12px' }}>{errors.pinCode}</span>
+                    )}
+                  </div>
+                </div>
+
+                <div
+                  style={{
+                    marginTop: '6px',
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    fontSize: '12px',
+                  }}
+                >
+                  <span style={{ color: errors.address ? '#dc2626' : '#64748b' }}>
+                    {errors.address || ''}
+                  </span>
+                  <span style={{ color: totalAddressWords > 50 ? '#dc2626' : '#64748b' }}>
+                    {totalAddressWords}/50 words
+                  </span>
+                </div>
+              </div>
+
+              {errors.submitError && (
+                <div style={{ color: '#dc2626', fontSize: '13px' }}>{errors.submitError}</div>
+              )}
+            </form>
+
+            <div className="cm-drawer-footer">
+              <button
+                type="button"
+                className="cm-btn cm-btn-secondary"
+                onClick={handleCloseForm}
+                disabled={isSubmitting}
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                form="cmAddForm"
+                className="cm-btn cm-btn-primary"
+                disabled={isSubmitting}
+              >
+                {isSubmitting ? 'Saving...' : 'Save Company'}
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>
   );
 }
-
-export default CompanyManagement;
