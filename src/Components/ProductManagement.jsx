@@ -134,11 +134,88 @@ const UNITS_DATA = [
   { id: "UNT-04", name: "Box", shortCode: "box", precision: "0", category: "Home & Kitchen", brand: "HomeEase" },
 ];
 
-const VARIANTS_DATA = [
-  { id: "VAR-01", attribute: "Size", values: "S, M, L, XL", category: "Apparel", brand: "UrbanWear" },
-  { id: "VAR-02", attribute: "Capacity", values: "1.5L, 2.0L", category: "Home & Kitchen", brand: "HomeEase" },
-  { id: "VAR-03", attribute: "Pack Weight", values: "5kg, 10kg", category: "Groceries", brand: "FreshBasket" },
-  { id: "VAR-04", attribute: "Connectivity", values: "USB-C, Wireless", category: "Electronics", brand: "SmartTech" },
+const UNIT_OPTIONS = [
+  "Piece (pcs)",
+  "Kilogram (kg)",
+  "Gram (g)",
+  "Litre (L)",
+  "Millilitre (ml)",
+  "Bottle (btl)",
+  "Box (box)",
+  "Pack (pk)",
+];
+
+const SIZE_OPTIONS = ["XS", "S", "M", "L", "XL", "XXL", "500g", "1kg", "5kg", "10kg", "1.5L", "2.0L"];
+
+const INITIAL_VARIANTS = [
+  {
+    id: "VAR-101",
+    variantName: "Men Cotton T-Shirt - Navy L",
+    sku: "UW-TS-NVY-L",
+    brand: "UrbanWear",
+    category: "Apparel",
+    productName: "Cotton Crew T-Shirt",
+    size: "L",
+    color: "#1e3a8a",
+    weight: "0.25",
+    unit: "Kilogram (kg)",
+    material: "100% Cotton",
+    modelNumber: "UW-2026-01",
+    barcode: "8901234560011",
+    description: "Breathable regular-fit cotton crew neck.",
+    status: "Active",
+  },
+  {
+    id: "VAR-102",
+    variantName: "Wireless Scanner - Matte Black",
+    sku: "ST-BS-BLK-01",
+    brand: "SmartTech",
+    category: "Electronics",
+    productName: "Wireless Barcode Scanner",
+    size: "Standard",
+    color: "#0f172a",
+    weight: "0.18",
+    unit: "Kilogram (kg)",
+    material: "ABS Plastic",
+    modelNumber: "ST-BS900",
+    barcode: "8901234560028",
+    description: "USB-C rechargeable 2D wireless scanner.",
+    status: "Active",
+  },
+  {
+    id: "VAR-103",
+    variantName: "Steel Kettle - 1.5L Silver",
+    sku: "HE-KT-SLV-15",
+    brand: "HomeEase",
+    category: "Home & Kitchen",
+    productName: "Stainless Steel Kettle",
+    size: "1.5L",
+    color: "#94a3b8",
+    weight: "0.95",
+    unit: "Kilogram (kg)",
+    material: "Stainless Steel",
+    modelNumber: "HE-K150",
+    barcode: "8901234560035",
+    description: "Auto shut-off electric kettle with cool-touch handle.",
+    status: "Active",
+  },
+  {
+    id: "VAR-104",
+    variantName: "Herbal Face Wash - 100ml",
+    sku: "PC-FW-GRN-100",
+    brand: "PureCare",
+    category: "Personal Care",
+    productName: "Herbal Face Wash",
+    size: "100ml",
+    color: "#16a34a",
+    weight: "100",
+    unit: "Millilitre (ml)",
+    material: "Neem & Aloe Gel",
+    modelNumber: "PC-FW100",
+    barcode: "8901234560042",
+    description: "Gentle daily cleanser for oily skin.",
+    status: "Inactive",
+  },
 ];
 
 function MultiSelectDropdown({
@@ -233,6 +310,26 @@ export default function ProductManagement() {
     price: "",
     status: "Active",
   });
+  const [variants, setVariants] = useState(INITIAL_VARIANTS);
+  const [isVariantModalOpen, setIsVariantModalOpen] = useState(false);
+  const [variantFormError, setVariantFormError] = useState("");
+  const [variantForm, setVariantForm] = useState({
+    variantName: "",
+    sku: "",
+    brand: BRAND_OPTIONS[0],
+    category: CATEGORY_OPTIONS[0],
+    productName: INITIAL_PRODUCTS[0].name,
+    size: "",
+    color: "#ea580c",
+    weight: "",
+    unit: UNIT_OPTIONS[0],
+    material: "",
+    modelNumber: "",
+    barcode: "",
+    description: "",
+    status: "Active",
+  });
+
 
 
   const categoryRef = useRef(null);
@@ -325,12 +422,20 @@ const filteredProducts = useMemo(
 
   const filteredVariants = useMemo(
     () =>
-      VARIANTS_DATA.filter((row) =>
-        matchesFilters(row.category, row.brand, [row.id, row.attribute, row.values])
+      variants.filter((row) =>
+        matchesFilters(row.category, row.brand, [
+          row.id,
+          row.variantName,
+          row.sku,
+          row.productName,
+          row.size,
+          row.material,
+          row.modelNumber,
+          row.barcode,
+        ])
       ),
-    [selectedCategories, selectedBrands, searchQuery]
+    [variants, selectedCategories, selectedBrands, searchQuery]
   );
-
   const hasActiveFilters =
     selectedCategories.length > 0 || selectedBrands.length > 0 || searchQuery.trim() !== "";
 const clearAllFilters = () => {
@@ -340,6 +445,28 @@ const clearAllFilters = () => {
 };
 
 const openAddModal = () => {
+    if (activeTab === "variants") {
+      setVariantFormError("");
+      setVariantForm({
+        variantName: "",
+        sku: `VAR-${101 + variants.length}`,
+        brand: BRAND_OPTIONS[0],
+        category: CATEGORY_OPTIONS[0],
+        productName: products[0]?.name || "",
+        size: "",
+        color: "#ea580c",
+        weight: "",
+        unit: UNIT_OPTIONS[0],
+        material: "",
+        modelNumber: "",
+        barcode: "",
+        description: "",
+        status: "Active",
+      });
+      setIsVariantModalOpen(true);
+      return;
+    }
+
     setFormError("");
     setProductForm({
       id: `PRD-${101 + products.length}`,
@@ -356,6 +483,55 @@ const openAddModal = () => {
     setIsAddModalOpen(true);
   };
 
+  const closeVariantModal = () => {
+    setIsVariantModalOpen(false);
+    setVariantFormError("");
+  };
+
+  const handleVariantChange = (e) => {
+    const { name, value } = e.target;
+    setVariantForm((prev) => ({ ...prev, [name]: value }));
+  };
+
+  const handleAddVariantSubmit = (e) => {
+    e.preventDefault();
+
+    if (
+      !variantForm.variantName.trim() ||
+      !variantForm.sku.trim() ||
+      !variantForm.brand ||
+      !variantForm.category ||
+      !variantForm.productName ||
+      !variantForm.status
+    ) {
+      setVariantFormError(
+        "Variant Name, SKU, Brand, Product Category, Product Name, and Status are required."
+      );
+      return;
+    }
+
+    const newVariant = {
+      id: `VAR-${101 + variants.length}`,
+      variantName: variantForm.variantName.trim(),
+      sku: variantForm.sku.trim(),
+      brand: variantForm.brand,
+      category: variantForm.category,
+      productName: variantForm.productName,
+      size: variantForm.size.trim() || "-",
+      color: variantForm.color || "",
+      weight: variantForm.weight.trim() || "-",
+      unit: variantForm.unit || "-",
+      material: variantForm.material.trim() || "-",
+      modelNumber: variantForm.modelNumber.trim() || "-",
+      barcode: variantForm.barcode.trim() || "-",
+      description: variantForm.description.trim() || "-",
+      status: variantForm.status,
+    };
+
+    setVariants((prev) => [newVariant, ...prev]);
+    closeVariantModal();
+  };
+  
   const closeAddModal = () => {
     setIsAddModalOpen(false);
     setFormError("");
@@ -740,31 +916,70 @@ const openAddModal = () => {
 
         {activeTab === "variants" && (
           <div className="pm-table-wrap">
-            <table className="pm-table">
+            <table className="pm-table pm-table--variants">
               <thead>
                 <tr>
-                  <th>ID</th>
-                  <th>Attribute</th>
-                  <th>Values</th>
-                  <th>Category</th>
-                  <th>Brand</th>
+                  <th>SKU / Barcode</th>
+                  <th>Variant & Product</th>
+                  <th>Category / Brand</th>
+                  <th>Attributes</th>
+                  <th>Weight / Unit</th>
+                  <th>Status</th>
                 </tr>
               </thead>
               <tbody>
                 {filteredVariants.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="pm-empty">
+                    <td colSpan={6} className="pm-empty">
                       No variants match the selected filters.
                     </td>
                   </tr>
                 ) : (
                   filteredVariants.map((row) => (
                     <tr key={row.id}>
-                      <td className="pm-mono">{row.id}</td>
-                      <td className="pm-strong">{row.attribute}</td>
-                      <td>{row.values}</td>
-                      <td>{row.category}</td>
-                      <td>{row.brand}</td>
+                      <td>
+                        <div className="pm-mono pm-strong">{row.sku}</div>
+                        <div className="pm-subtext">{row.barcode}</div>
+                      </td>
+                      <td>
+                        <div className="pm-strong">{row.variantName}</div>
+                        <div className="pm-subtext">{row.productName}</div>
+                      </td>
+                      <td>
+                        <span className="pm-pill pm-pill--cat">{row.category}</span>
+                        <div className="pm-subtext" style={{ marginTop: 4 }}>
+                          {row.brand}
+                        </div>
+                      </td>
+                      <td>
+                        <div className="pm-attr-row">
+                          {row.color && (
+                            <span
+                              className="pm-color-dot"
+                              style={{ backgroundColor: row.color }}
+                              title={`Colour: ${row.color}`}
+                            />
+                          )}
+                          <span>{row.size}</span>
+                        </div>
+                        <div className="pm-subtext">
+                          {row.material}
+                          {row.modelNumber !== "-" ? ` • ${row.modelNumber}` : ""}
+                        </div>
+                      </td>
+                      <td>
+                        <div className="pm-strong">{row.weight}</div>
+                        <div className="pm-subtext">{row.unit}</div>
+                      </td>
+                      <td>
+                        <span
+                          className={`pm-status ${
+                            row.status === "Active" ? "is-active" : "is-danger"
+                          }`}
+                        >
+                          {row.status}
+                        </span>
+                      </td>
                     </tr>
                   ))
                 )}
@@ -772,7 +987,10 @@ const openAddModal = () => {
             </table>
           </div>
         )}
-      </div>
+        </div>
+
+                
+                
       {isAddModalOpen && (
         <div className="pm-modal-overlay" onClick={closeAddModal}>
           <div
@@ -949,6 +1167,259 @@ const openAddModal = () => {
                 </button>
                 <button type="submit" className="pm-primary-btn">
                   Save Product
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+      {isVariantModalOpen && (
+        <div className="pm-modal-overlay" onClick={closeVariantModal}>
+          <div
+            className="pm-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="add-variant-title"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="pm-modal-header">
+              <button
+                type="button"
+                className="pm-modal-close"
+                onClick={closeVariantModal}
+                aria-label="Close modal"
+              >
+                <X size={18} />
+              </button>
+              <div>
+                <h2 id="add-variant-title" className="pm-modal-title">
+                  Add New Variant
+                </h2>
+                <p className="pm-modal-subtitle">
+                  Enter variant specifications to link it with a product.
+                </p>
+              </div>
+            </div>
+
+            <form className="pm-modal-form" onSubmit={handleAddVariantSubmit}>
+              <div className="pm-form-scroll">
+                {variantFormError && (
+                  <div className="pm-form-error">{variantFormError}</div>
+                )}
+
+                <div className="pm-section-title">Basic Details</div>
+                <div className="pm-form-grid">
+                  <div className="pm-form-group">
+                    <label htmlFor="var-name">Variant Name *</label>
+                    <input
+                      id="var-name"
+                      name="variantName"
+                      type="text"
+                      placeholder="e.g. Cotton T-Shirt - Navy L"
+                      value={variantForm.variantName}
+                      onChange={handleVariantChange}
+                    />
+                  </div>
+
+                  <div className="pm-form-group">
+                    <label htmlFor="var-sku">Variant Code / SKU *</label>
+                    <input
+                      id="var-sku"
+                      name="sku"
+                      type="text"
+                      placeholder="e.g. UW-TS-NVY-L"
+                      value={variantForm.sku}
+                      onChange={handleVariantChange}
+                    />
+                  </div>
+
+                  <div className="pm-form-group">
+                    <label htmlFor="var-brand">Brand *</label>
+                    <select
+                      id="var-brand"
+                      name="brand"
+                      value={variantForm.brand}
+                      onChange={handleVariantChange}
+                    >
+                      {BRAND_OPTIONS.map((b) => (
+                        <option key={b} value={b}>
+                          {b}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="pm-form-group">
+                    <label htmlFor="var-category">Product Category *</label>
+                    <select
+                      id="var-category"
+                      name="category"
+                      value={variantForm.category}
+                      onChange={handleVariantChange}
+                    >
+                      {CATEGORY_OPTIONS.map((c) => (
+                        <option key={c} value={c}>
+                          {c}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="pm-form-group">
+                    <label htmlFor="var-product">Product Name *</label>
+                    <select
+                      id="var-product"
+                      name="productName"
+                      value={variantForm.productName}
+                      onChange={handleVariantChange}
+                    >
+                      {products.map((p) => (
+                        <option key={p.id} value={p.name}>
+                          {p.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="pm-form-group">
+                    <label htmlFor="var-status">Status *</label>
+                    <select
+                      id="var-status"
+                      name="status"
+                      value={variantForm.status}
+                      onChange={handleVariantChange}
+                    >
+                      <option value="Active">Active</option>
+                      <option value="Inactive">Inactive</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="pm-section-title"></div>
+                <div className="pm-form-grid">
+                  <div className="pm-form-group">
+                    <label htmlFor="var-size">Size</label>
+                    <input
+                      id="var-size"
+                      name="size"
+                      list="pm-size-options"
+                      type="text"
+                      placeholder="Type or select size"
+                      value={variantForm.size}
+                      onChange={handleVariantChange}
+                    />
+                    <datalist id="pm-size-options">
+                      {SIZE_OPTIONS.map((s) => (
+                        <option key={s} value={s} />
+                      ))}
+                    </datalist>
+                  </div>
+
+                  <div className="pm-form-group">
+                    <label htmlFor="var-color">Colour</label>
+                    <div className="pm-color-picker-wrap">
+                      <input
+                        id="var-color"
+                        name="color"
+                        type="color"
+                        value={variantForm.color}
+                        onChange={handleVariantChange}
+                        className="pm-color-input"
+                      />
+                      <span className="pm-mono">{variantForm.color}</span>
+                    </div>
+                  </div>
+
+                  <div className="pm-form-group">
+                    <label htmlFor="var-weight">Weight</label>
+                    <input
+                      id="var-weight"
+                      name="weight"
+                      type="number"
+                      step="any"
+                      min="0"
+                      placeholder="e.g. 0.5"
+                      value={variantForm.weight}
+                      onChange={handleVariantChange}
+                    />
+                  </div>
+
+                  <div className="pm-form-group">
+                    <label htmlFor="var-unit">Unit of Measurement</label>
+                    <select
+                      id="var-unit"
+                      name="unit"
+                      value={variantForm.unit}
+                      onChange={handleVariantChange}
+                    >
+                      {UNIT_OPTIONS.map((u) => (
+                        <option key={u} value={u}>
+                          {u}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="pm-form-group">
+                    <label htmlFor="var-material">Material</label>
+                    <input
+                      id="var-material"
+                      name="material"
+                      type="text"
+                      placeholder="e.g. 100% Cotton"
+                      value={variantForm.material}
+                      onChange={handleVariantChange}
+                    />
+                  </div>
+
+                  <div className="pm-form-group">
+                    <label htmlFor="var-model">Model Number</label>
+                    <input
+                      id="var-model"
+                      name="modelNumber"
+                      type="text"
+                      placeholder="e.g. UW-2026-01"
+                      value={variantForm.modelNumber}
+                      onChange={handleVariantChange}
+                    />
+                  </div>
+
+                  <div className="pm-form-group">
+                    <label htmlFor="var-barcode">Barcode</label>
+                    <input
+                      id="var-barcode"
+                      name="barcode"
+                      type="text"
+                      placeholder="Scan or enter barcode"
+                      value={variantForm.barcode}
+                      onChange={handleVariantChange}
+                    />
+                  </div>
+
+                  <div className="pm-form-group pm-form-group--full">
+                    <label htmlFor="var-desc">Description</label>
+                    <textarea
+                      id="var-desc"
+                      name="description"
+                      rows={3}
+                      placeholder="Enter variant description..."
+                      value={variantForm.description}
+                      onChange={handleVariantChange}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="pm-modal-footer">
+                <button
+                  type="button"
+                  className="pm-secondary-btn"
+                  onClick={closeVariantModal}
+                >
+                  Cancel
+                </button>
+                <button type="submit" className="pm-primary-btn">
+                  Save Variant
                 </button>
               </div>
             </form>
