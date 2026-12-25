@@ -241,6 +241,22 @@ export default function ProductManagement({ initialTab = "product" }) {
     brand: BRAND_OPTIONS[0],
     items: "0",
   });
+    const [brands, setBrands] = useState(BRANDS_DATA);
+  const [brandForm, setBrandForm] = useState({
+    name: "",
+    code: "",
+    logo: null,
+    logoPreview: "",
+    description: "",
+    category: "",
+    manufacturer: "",
+    website: "",
+    contactPerson: "",
+    contactNumber: "",
+    email: "",
+    status: "Active",
+  });
+
 
   const categoryOptions = useMemo(
     () => Array.from(new Set(categories.map((c) => c.name).filter(Boolean))),
@@ -320,21 +336,24 @@ const filteredProducts = useMemo(
   );
 
 
-  const filteredBrands = useMemo(
+    const filteredBrands = useMemo(
     () =>
-      BRANDS_DATA.filter((row) => {
+      brands.filter((row) => {
         const brandOk =
           selectedBrands.length === 0 || selectedBrands.includes(row.name);
         const catOk =
           selectedCategories.length === 0 ||
           selectedCategories.includes(row.category);
+        const q = searchQuery.trim().toLowerCase();
         const searchOk =
-          !searchQuery.trim() ||
-          row.name.toLowerCase().includes(searchQuery.trim().toLowerCase());
+          !q ||
+          row.name.toLowerCase().includes(q) ||
+          String(row.code || "").toLowerCase().includes(q);
         return brandOk && catOk && searchOk;
       }),
-    [selectedCategories, selectedBrands, searchQuery]
+    [brands, selectedCategories, selectedBrands, searchQuery]
   );
+
 
   const filteredUnits = useMemo(
     () =>
@@ -360,7 +379,7 @@ const clearAllFilters = () => {
   setSearchQuery("");
 };
 
-  const openAddModal = () => {
+    const openAddModal = () => {
     setFormError("");
     if (activeTab === "product") {
       setProductForm({
@@ -375,7 +394,7 @@ const clearAllFilters = () => {
         price: "",
         status: "Active",
       });
-    } else if (activeTab === "category") {
+        } else if (activeTab === "category") {
       setCategoryForm({ name: "", shortName: "", status: "Active" });
     } else if (activeTab === "subcategory") {
       setSubcategoryForm({
@@ -384,15 +403,32 @@ const clearAllFilters = () => {
         brand: BRAND_OPTIONS[0],
         items: "0",
       });
+    } else if (activeTab === "brand") {
+      setBrandForm({
+        name: "",
+        code: "",
+        logo: null,
+        logoPreview: "",
+        description: "",
+        category: categoryOptions[0] || "",
+        manufacturer: "",
+        website: "",
+        contactPerson: "",
+        contactNumber: "",
+        email: "",
+        status: "Active",
+      });
     }
+
     setIsAddModalOpen(true);
   };
 
 
-  const closeAddModal = () => {
+   const closeAddModal = () => {
     setIsAddModalOpen(false);
     setFormError("");
   };
+
 
   const handleProductChange = (e) => {
     const { name, value } = e.target;
@@ -429,7 +465,7 @@ const clearAllFilters = () => {
         setFormError("Parent Category and Subcategory Name are required.");
         return;
       }
-      setSubcategories((prev) => [
+            setSubcategories((prev) => [
         {
           id: `SUB-${String(prev.length + 1).padStart(2, "0")}`,
           name: subcategoryForm.name.trim(),
@@ -443,7 +479,73 @@ const clearAllFilters = () => {
       return;
     }
 
+        if (activeTab === "brand") {
+      const name = brandForm.name.trim();
+      const code = brandForm.code.trim();
+      const category = brandForm.category.trim();
+      const status = brandForm.status.trim();
+
+      if (!name || !code || !category || !status) {
+        setFormError(
+          "Brand Name, Brand Code, Brand Category, and Status are required."
+        );
+        return;
+      }
+
+      const duplicateCode = brands.some(
+        (b) => String(b.code || b.id || "").toLowerCase() === code.toLowerCase()
+      );
+      if (duplicateCode) {
+        setFormError("A brand with this Brand Code already exists.");
+        return;
+      }
+
+      const email = brandForm.email.trim();
+      if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        setFormError("Please enter a valid email address.");
+        return;
+      }
+
+      const website = brandForm.website.trim();
+      if (website) {
+        try {
+          const parsed = new URL(website);
+          if (!["http:", "https:"].includes(parsed.protocol)) {
+            setFormError("Website URL must start with http:// or https://.");
+            return;
+          }
+        } catch {
+          setFormError("Please enter a valid Website URL.");
+          return;
+        }
+      }
+
+      setBrands((prev) => [
+
+        {
+          id: brandForm.code.trim(),
+          name: brandForm.name.trim(),
+          code: brandForm.code.trim(),
+          logoPreview: brandForm.logoPreview,
+          description: brandForm.description.trim(),
+          category: brandForm.category.trim(),
+          manufacturer: brandForm.manufacturer.trim(),
+          website: brandForm.website.trim(),
+          contactPerson: brandForm.contactPerson.trim(),
+          contactNumber: brandForm.contactNumber.trim(),
+          email: brandForm.email.trim(),
+          products: 0,
+          origin: brandForm.manufacturer.trim() || "-",
+          status: brandForm.status,
+        },
+        ...prev,
+      ]);
+      closeAddModal();
+      return;
+    }
+
     if (!productForm.id.trim() || !productForm.name.trim() || !productForm.price.trim()) {
+
       setFormError("SKU, Product Name, and Price are required.");
       return;
     }
@@ -866,11 +968,13 @@ const clearAllFilters = () => {
               </button>
               <div>
                 
-                                <h2 id="add-product-title" className="pm-modal-title">
+                                                <h2 id="add-product-title" className="pm-modal-title">
                   {activeTab === "category"
                     ? "Add New Category"
                     : activeTab === "subcategory"
                     ? "Add New Subcategory"
+                    : activeTab === "brand"
+                    ? "Add New Brand"
                     : "Add New Product"}
                 </h2>
                 <p className="pm-modal-subtitle">
@@ -878,6 +982,8 @@ const clearAllFilters = () => {
                     ? "Create a category for products and subcategories."
                     : activeTab === "subcategory"
                     ? "Link a subcategory to a parent category."
+                    : activeTab === "brand"
+                    ? "Enter brand details and contact information."
                     : "Enter product details to add it to your inventory."}
                 </p>
 
@@ -1098,6 +1204,179 @@ const clearAllFilters = () => {
               )}
 
 
+                            {activeTab === "brand" && (
+                <div className="pm-form-grid">
+                  <div className="pm-form-group">
+                    <label htmlFor="pm-brand-name">Brand Name *</label>
+                    <input
+                      id="pm-brand-name"
+                      type="text"
+                      placeholder="Enter brand name"
+                      value={brandForm.name}
+                      onChange={(e) =>
+                        setBrandForm((p) => ({ ...p, name: e.target.value }))
+                      }
+                    />
+                  </div>
+
+                  <div className="pm-form-group">
+                    <label htmlFor="pm-brand-code">Brand Code *</label>
+                    <input
+                      id="pm-brand-code"
+                      type="text"
+                      placeholder="e.g. BRD-06"
+                      value={brandForm.code}
+                      onChange={(e) =>
+                        setBrandForm((p) => ({ ...p, code: e.target.value }))
+                      }
+                    />
+                  </div>
+
+                  <div className="pm-form-group">
+                    <label htmlFor="pm-brand-logo">Brand Logo</label>
+                    <input
+                      id="pm-brand-logo"
+                      type="file"
+                      accept="image/*"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0] || null;
+                        setBrandForm((p) => ({
+                          ...p,
+                          logo: file,
+                          logoPreview: file ? URL.createObjectURL(file) : "",
+                        }));
+                      }}
+                    />
+                  </div>
+
+                  <div className="pm-form-group">
+                    <label htmlFor="pm-brand-category">Brand Category *</label>
+                    <select
+                      id="pm-brand-category"
+                      value={brandForm.category}
+                      onChange={(e) =>
+                        setBrandForm((p) => ({ ...p, category: e.target.value }))
+                      }
+                    >
+                      <option value="">
+                        {categoryOptions.length === 0
+                          ? "Add a category first"
+                          : "Select category"}
+                      </option>
+                      {categoryOptions.map((cat) => (
+                        <option key={cat} value={cat}>
+                          {cat}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="pm-form-group">
+                    <label htmlFor="pm-brand-desc">Brand Description</label>
+                    <textarea
+                      id="pm-brand-desc"
+                      rows={2}
+                      placeholder="Enter brand description"
+                      value={brandForm.description}
+                      onChange={(e) =>
+                        setBrandForm((p) => ({ ...p, description: e.target.value }))
+                      }
+                    />
+                  </div>
+
+                  <div className="pm-form-group">
+                    <label htmlFor="pm-brand-manufacturer">Manufacturer Name</label>
+                    <input
+                      id="pm-brand-manufacturer"
+                      type="text"
+                      placeholder="Enter manufacturer name"
+                      value={brandForm.manufacturer}
+                      onChange={(e) =>
+                        setBrandForm((p) => ({ ...p, manufacturer: e.target.value }))
+                      }
+                    />
+                  </div>
+
+                  <div className="pm-form-group">
+                    <label htmlFor="pm-brand-website">Website URL</label>
+                    <input
+                      id="pm-brand-website"
+                      type="url"
+                      placeholder="https://example.com"
+                      value={brandForm.website}
+                      onChange={(e) =>
+                        setBrandForm((p) => ({ ...p, website: e.target.value }))
+                      }
+                    />
+                  </div>
+
+                  <div className="pm-form-group">
+                    <label htmlFor="pm-brand-contact-person">Contact Person</label>
+                    <input
+                      id="pm-brand-contact-person"
+                      type="text"
+                      placeholder="Enter contact person name"
+                      value={brandForm.contactPerson}
+                      onChange={(e) =>
+                        setBrandForm((p) => ({ ...p, contactPerson: e.target.value }))
+                      }
+                    />
+                  </div>
+
+                                                      <div className="pm-form-group">
+                    <label htmlFor="pm-brand-contact-number">Contact Number</label>
+                    <input
+                      id="pm-brand-contact-number"
+                      type="tel"
+                      inputMode="numeric"
+                      maxLength={10}
+                      pattern="\d{10}"
+                      title="Contact Number must be 10 digits."
+                      placeholder="Enter 10-digit contact number"
+                      value={brandForm.contactNumber}
+                      onChange={(e) => {
+                        const digitsOnly = e.target.value.replace(/\D/g, "").slice(0, 10);
+                        setBrandForm((p) => ({ ...p, contactNumber: digitsOnly }));
+                        e.target.setCustomValidity(
+                          digitsOnly.length > 0 && digitsOnly.length < 10
+                            ? "Contact Number must be 10 digits."
+                            : ""
+                        );
+                      }}
+                    />
+                  </div>
+
+
+
+                  <div className="pm-form-group">
+                    <label htmlFor="pm-brand-email">Email Address</label>
+                    <input
+                      id="pm-brand-email"
+                      type="email"
+                      placeholder="name@example.com"
+                      value={brandForm.email}
+                      onChange={(e) =>
+                        setBrandForm((p) => ({ ...p, email: e.target.value }))
+                      }
+                    />
+                  </div>
+
+                  <div className="pm-form-group">
+                    <label htmlFor="pm-brand-status">Status *</label>
+                    <select
+                      id="pm-brand-status"
+                      value={brandForm.status}
+                      onChange={(e) =>
+                        setBrandForm((p) => ({ ...p, status: e.target.value }))
+                      }
+                    >
+                      <option value="Active">Active</option>
+                      <option value="Inactive">Inactive</option>
+                    </select>
+                  </div>
+                </div>
+              )}
+
               <div className="pm-modal-footer">
                 <button
                   type="button"
@@ -1110,6 +1389,7 @@ const clearAllFilters = () => {
                   Save {NAV_TABS.find((t) => t.id === activeTab)?.label}
                 </button>
               </div>
+
             </form>
 
           </div>
