@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { createPortal } from "react-dom";
 import {
   Package,
   FolderTree,
@@ -7,13 +7,42 @@ import {
   Tag,
   Ruler,
   SlidersHorizontal,
-  ChevronDown,
-  Check,
   Search,
   Plus,
+  MoreVertical,
+  Pencil,
+  Trash2,
   X,
 } from "lucide-react";
 import "./ProductManagement.css";
+
+const STORAGE_KEYS = {
+  products: "smartshop_pm_products_v1",
+  categories: "smartshop_pm_categories_v1",
+  subcategories: "smartshop_pm_subcategories_v1",
+  brands: "smartshop_pm_brands_v1",
+};
+
+const PAGE_SIZE_OPTIONS = [5, 10, 25, 50];
+
+const readStorage = (key, fallback) => {
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (raw === null) return fallback;
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : fallback;
+  } catch {
+    return fallback;
+  }
+};
+
+const writeStorage = (key, value) => {
+  try {
+    window.localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Ignore storage quota or private-browsing errors
+  }
+};
 
 const NAV_TABS = [
   { id: "product", label: "Product", icon: Package },
@@ -24,13 +53,9 @@ const NAV_TABS = [
   { id: "variants", label: "Variants", icon: SlidersHorizontal },
 ];
 
-const CATEGORY_OPTIONS = [
-  "Electronics",
-  "Groceries",
-  "Apparel",
-  "Home & Kitchen",
-  "Personal Care",
-];
+const INITIAL_CATEGORIES = [];
+const INITIAL_SUBCATEGORIES = [];
+const INITIAL_BRANDS = [];
 
 const BRAND_OPTIONS = [
   "SmartTech",
@@ -103,30 +128,6 @@ const INITIAL_PRODUCTS = [
   },
 ];
 
-const CATEGORIES_DATA = [
-  { id: "CAT-01", name: "Electronics", subcategories: 6, products: 48, status: "Active" },
-  { id: "CAT-02", name: "Groceries", subcategories: 12, products: 210, status: "Active" },
-  { id: "CAT-03", name: "Apparel", subcategories: 8, products: 95, status: "Active" },
-  { id: "CAT-04", name: "Home & Kitchen", subcategories: 7, products: 64, status: "Active" },
-  { id: "CAT-05", name: "Personal Care", subcategories: 5, products: 72, status: "Active" },
-];
-
-const SUBCATEGORIES_DATA = [
-  { id: "SUB-01", name: "POS Hardware", category: "Electronics", brand: "SmartTech", items: 14 },
-  { id: "SUB-02", name: "Grains", category: "Groceries", brand: "FreshBasket", items: 52 },
-  { id: "SUB-03", name: "Menswear", category: "Apparel", brand: "UrbanWear", items: 38 },
-  { id: "SUB-04", name: "Appliances", category: "Home & Kitchen", brand: "HomeEase", items: 27 },
-  { id: "SUB-05", name: "Skincare", category: "Personal Care", brand: "PureCare", items: 31 },
-];
-
-const BRANDS_DATA = [
-  { id: "BRD-01", name: "SmartTech", category: "Electronics", products: 24, origin: "India" },
-  { id: "BRD-02", name: "FreshBasket", category: "Groceries", products: 110, origin: "India" },
-  { id: "BRD-03", name: "UrbanWear", category: "Apparel", products: 62, origin: "India" },
-  { id: "BRD-04", name: "HomeEase", category: "Home & Kitchen", products: 41, origin: "India" },
-  { id: "BRD-05", name: "PureCare", category: "Personal Care", products: 35, origin: "India" },
-];
-
 const UNITS_DATA = [
   { id: "UNT-01", name: "Piece", shortCode: "pcs", precision: "0", category: "Electronics", brand: "SmartTech" },
   { id: "UNT-02", name: "Kilogram", shortCode: "kg", precision: "2", category: "Groceries", brand: "FreshBasket" },
@@ -141,223 +142,435 @@ const VARIANTS_DATA = [
   { id: "VAR-04", attribute: "Connectivity", values: "USB-C, Wireless", category: "Electronics", brand: "SmartTech" },
 ];
 
-function MultiSelectDropdown({
-  label,
-  options,
-  selected,
-  onToggle,
-  onClear,
-  isOpen,
-  onOpenToggle,
-  dropdownRef,
-}) {
-  const buttonText =
-    selected.length === 0
-      ? label
-      : selected.length === 1
-      ? `${label}: ${selected[0]}`
-      : `${label} (${selected.length})`;
+const EMPTY_PRODUCT_FORM = {
+  id: "",
+  name: "",
+  category: "",
+  subcategory: "",
+  brand: BRAND_OPTIONS[0],
+  unit: "Piece",
+  variants: "",
+  stock: "",
+  price: "",
+  status: "Active",
+};
 
-  return (
-    <div className="pm-multiselect" ref={dropdownRef}>
-      <button
-        type="button"
-        onClick={onOpenToggle}
-        aria-expanded={isOpen}
-        className={`pm-multiselect-btn ${selected.length > 0 ? "has-selection" : ""}`}
-      >
-        <span>{buttonText}</span>
-        <ChevronDown size={14} className={isOpen ? "rotated" : ""} />
-      </button>
+const EMPTY_CATEGORY_FORM = {
+  name: "",
+  shortName: "",
+  status: "Active",
+};
 
-      {isOpen && (
-        <div className="pm-multiselect-menu" role="listbox" aria-label={label}>
-          <div className="pm-multiselect-header">
-            <span>Select {label}</span>
-            {selected.length > 0 && (
-              <button
-                type="button"
-                onClick={onClear}
-                className="pm-multiselect-clear"
-              >
-                Clear
-              </button>
-            )}
-          </div>
+const EMPTY_SUBCATEGORY_FORM = {
+  category: "",
+  name: "",
+  brand: BRAND_OPTIONS[0],
+  items: "0",
+  status: "Active",
+};
 
-          <div className="pm-multiselect-list">
-            {options.map((option) => {
-              const checked = selected.includes(option);
-              return (
-                <button
-                  key={option}
-                  type="button"
-                  role="option"
-                  aria-selected={checked}
-                  onClick={() => onToggle(option)}
-                  className={`pm-multiselect-option ${checked ? "is-checked" : ""}`}
-                >
-                  <span className={`pm-checkbox ${checked ? "is-checked" : ""}`}>
-                    {checked && <Check size={12} strokeWidth={3} />}
-                  </span>
-                  <span>{option}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
+const EMPTY_BRAND_FORM = {
+  name: "",
+  code: "",
+  logo: null,
+  logoPreview: "",
+  description: "",
+  category: "",
+  manufacturer: "",
+  website: "",
+  contactPerson: "",
+  contactNumber: "",
+  email: "",
+  status: "Active",
+};
 
-export default function ProductManagement() {
-  const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState("product");
-  const [selectedCategories, setSelectedCategories] = useState([]);
-  const [selectedBrands, setSelectedBrands] = useState([]);
-  const [openDropdown, setOpenDropdown] = useState(null); // "category" | "brand" | null
+export default function ProductManagement({ initialTab = "product" }) {
+  const [activeTab, setActiveTab] = useState(initialTab);
   const [searchQuery, setSearchQuery] = useState("");
-  const [products, setProducts] = useState(INITIAL_PRODUCTS);
+  const [pageSize, setPageSize] = useState(10);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [products, setProducts] = useState(() =>
+    readStorage(STORAGE_KEYS.products, INITIAL_PRODUCTS)
+  );
+  const [categories, setCategories] = useState(() =>
+    readStorage(STORAGE_KEYS.categories, INITIAL_CATEGORIES)
+  );
+  const [subcategories, setSubcategories] = useState(() =>
+    readStorage(STORAGE_KEYS.subcategories, INITIAL_SUBCATEGORIES)
+  );
+  const [brands, setBrands] = useState(() =>
+    readStorage(STORAGE_KEYS.brands, INITIAL_BRANDS)
+  );
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [editingRow, setEditingRow] = useState(null);
+  const [openMenuRow, setOpenMenuRow] = useState(null);
   const [formError, setFormError] = useState("");
-  const [productForm, setProductForm] = useState({
-    id: "",
-    name: "",
-    category: CATEGORY_OPTIONS[0],
-    subcategory: "",
-    brand: BRAND_OPTIONS[0],
-    unit: "Piece",
-    variants: "",
-    stock: "",
-    price: "",
-    status: "Active",
-  });
 
-
-  const categoryRef = useRef(null);
-  const brandRef = useRef(null);
+  const menuPortalRef = useRef(null);
 
   useEffect(() => {
-    const handleOutsideClick = (event) => {
-      const clickedCategory = categoryRef.current?.contains(event.target);
-      const clickedBrand = brandRef.current?.contains(event.target);
-      if (!clickedCategory && !clickedBrand) {
-        setOpenDropdown(null);
+    writeStorage(STORAGE_KEYS.products, products);
+  }, [products]);
+
+  useEffect(() => {
+    writeStorage(STORAGE_KEYS.categories, categories);
+  }, [categories]);
+
+  useEffect(() => {
+    writeStorage(STORAGE_KEYS.subcategories, subcategories);
+  }, [subcategories]);
+
+  useEffect(() => {
+    writeStorage(STORAGE_KEYS.brands, brands);
+  }, [brands]);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [activeTab, searchQuery, pageSize]);
+
+  useEffect(() => {
+    if (!isAddModalOpen) return;
+    document.querySelectorAll(".pm-modal-form label").forEach((label) => {
+      if (label.querySelector(".pm-req-star")) return;
+      const text = label.textContent || "";
+      if (!text.trim().endsWith("*")) return;
+      const lastNode = label.lastChild;
+      if (lastNode && lastNode.nodeType === Node.TEXT_NODE) {
+        const idx = lastNode.textContent.lastIndexOf("*");
+        if (idx !== -1) {
+          lastNode.textContent = lastNode.textContent.slice(0, idx);
+          const span = document.createElement("span");
+          span.className = "pm-req-star";
+          span.textContent = "*";
+          label.appendChild(span);
+        }
+      }
+    });
+  }, [isAddModalOpen, activeTab]);
+
+  useEffect(() => {
+    if (!openMenuRow) return;
+
+    const handlePointerDown = (event) => {
+      const clickedPortal = menuPortalRef.current?.contains(event.target);
+      const clickedTrigger = event.target.closest?.(".pm-menu-btn");
+      if (!clickedPortal && !clickedTrigger) {
+        setOpenMenuRow(null);
       }
     };
-    document.addEventListener("mousedown", handleOutsideClick);
-    return () => document.removeEventListener("mousedown", handleOutsideClick);
-  }, []);
 
-  const toggleSelection = (setter, value) => {
-    setter((prev) =>
-      prev.includes(value) ? prev.filter((item) => item !== value) : [...prev, value]
-    );
-  };
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") setOpenMenuRow(null);
+    };
 
-  const matchesFilters = (category, brand, textParts = []) => {
-    const categoryMatch =
-      selectedCategories.length === 0 || selectedCategories.includes(category);
-    const brandMatch =
-      selectedBrands.length === 0 || selectedBrands.includes(brand);
-    const query = searchQuery.trim().toLowerCase();
-    const searchMatch =
-      !query ||
-      [category, brand, ...textParts].some((part) =>
-        String(part).toLowerCase().includes(query)
-      );
-    return categoryMatch && brandMatch && searchMatch;
-  };
-const filteredProducts = useMemo(
-    () =>
-      products.filter((row) =>
-        matchesFilters(row.category, row.brand, [row.id, row.name, row.subcategory])
-      ),
-    [products, selectedCategories, selectedBrands, searchQuery]
+    const handleScrollOrResize = () => setOpenMenuRow(null);
+
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    window.addEventListener("scroll", handleScrollOrResize, true);
+    window.addEventListener("resize", handleScrollOrResize);
+
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+      window.removeEventListener("scroll", handleScrollOrResize, true);
+      window.removeEventListener("resize", handleScrollOrResize);
+    };
+  }, [openMenuRow]);
+
+  const [productForm, setProductForm] = useState(EMPTY_PRODUCT_FORM);
+  const [categoryForm, setCategoryForm] = useState(EMPTY_CATEGORY_FORM);
+  const [subcategoryForm, setSubcategoryForm] = useState(EMPTY_SUBCATEGORY_FORM);
+  const [brandForm, setBrandForm] = useState(EMPTY_BRAND_FORM);
+
+  const categoryOptions = useMemo(
+    () => Array.from(new Set(categories.map((c) => c.name).filter(Boolean))),
+    [categories]
   );
 
+  useEffect(() => {
+    setActiveTab(initialTab);
+  }, [initialTab]);
+
+  const matchesSearch = (textParts = []) => {
+    const query = searchQuery.trim().toLowerCase();
+    if (!query) return true;
+    return textParts.some((part) => String(part).toLowerCase().includes(query));
+  };
+
+  const filteredProducts = useMemo(
+    () =>
+      products.filter((row) =>
+        matchesSearch([row.id, row.name, row.category, row.subcategory, row.brand])
+      ),
+    [products, searchQuery]
+  );
 
   const filteredCategories = useMemo(
     () =>
-      CATEGORIES_DATA.filter((row) => {
-        const catOk =
-          selectedCategories.length === 0 || selectedCategories.includes(row.name);
-        const searchOk =
-          !searchQuery.trim() ||
-          row.name.toLowerCase().includes(searchQuery.trim().toLowerCase());
-        return catOk && searchOk;
-      }),
-    [selectedCategories, searchQuery]
+      categories.filter((row) => matchesSearch([row.name, row.shortName])),
+    [categories, searchQuery]
   );
 
   const filteredSubcategories = useMemo(
     () =>
-      SUBCATEGORIES_DATA.filter((row) =>
-        matchesFilters(row.category, row.brand, [row.id, row.name])
+      subcategories.filter((row) =>
+        matchesSearch([row.id, row.category, row.name, row.brand])
       ),
-    [selectedCategories, selectedBrands, searchQuery]
+    [subcategories, searchQuery]
   );
 
   const filteredBrands = useMemo(
     () =>
-      BRANDS_DATA.filter((row) => {
-        const brandOk =
-          selectedBrands.length === 0 || selectedBrands.includes(row.name);
-        const catOk =
-          selectedCategories.length === 0 ||
-          selectedCategories.includes(row.category);
-        const searchOk =
-          !searchQuery.trim() ||
-          row.name.toLowerCase().includes(searchQuery.trim().toLowerCase());
-        return brandOk && catOk && searchOk;
-      }),
-    [selectedCategories, selectedBrands, searchQuery]
+      brands.filter((row) => matchesSearch([row.name, row.code, row.category])),
+    [brands, searchQuery]
   );
 
   const filteredUnits = useMemo(
     () =>
       UNITS_DATA.filter((row) =>
-        matchesFilters(row.category, row.brand, [row.id, row.name, row.shortCode])
+        matchesSearch([row.id, row.name, row.shortCode, row.category, row.brand])
       ),
-    [selectedCategories, selectedBrands, searchQuery]
+    [searchQuery]
   );
 
   const filteredVariants = useMemo(
     () =>
       VARIANTS_DATA.filter((row) =>
-        matchesFilters(row.category, row.brand, [row.id, row.attribute, row.values])
+        matchesSearch([row.id, row.attribute, row.values, row.category, row.brand])
       ),
-    [selectedCategories, selectedBrands, searchQuery]
+    [searchQuery]
   );
 
-  const hasActiveFilters =
-    selectedCategories.length > 0 || selectedBrands.length > 0 || searchQuery.trim() !== "";
-const clearAllFilters = () => {
-  setSelectedCategories([]);
-  setSelectedBrands([]);
-  setSearchQuery("");
-};
+  const handleToggleStatus = (tab, id) => {
+    const flip = (items) =>
+      items.map((item) =>
+        item.id === id
+          ? { ...item, status: item.status === "Inactive" ? "Active" : "Inactive" }
+          : item
+      );
 
-const openAddModal = () => {
+    if (tab === "category") setCategories(flip);
+    else if (tab === "subcategory") setSubcategories(flip);
+    else if (tab === "brand") setBrands(flip);
+    else if (tab === "product") setProducts(flip);
+  };
+
+  const handleOpenRowMenu = (e, tab, id, status = "Active") => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    setOpenMenuRow((prev) =>
+      prev?.tab === tab && prev?.id === id
+        ? null
+        : {
+            tab,
+            id,
+            status,
+            top: rect.bottom + 6,
+            left: Math.max(12, rect.right - 148),
+          }
+    );
+  };
+
+  const handleEditRow = (tab, id) => {
+    const list =
+      tab === "category"
+        ? categories
+        : tab === "subcategory"
+        ? subcategories
+        : tab === "brand"
+        ? brands
+        : products;
+    const target = list.find((item) => item.id === id);
+    if (!target) return;
+
     setFormError("");
-    setProductForm({
-      id: `PRD-${101 + products.length}`,
-      name: "",
-      category: CATEGORY_OPTIONS[0],
-      subcategory: "",
-      brand: BRAND_OPTIONS[0],
-      unit: "Piece",
-      variants: "",
-      stock: "",
-      price: "",
-      status: "Active",
-    });
+    setEditingRow({ tab, id });
+    setActiveTab(tab);
+
+    if (tab === "category") {
+      setCategoryForm({
+        name: target.name || "",
+        shortName: target.shortName || "",
+        status: target.status || "Active",
+      });
+    } else if (tab === "subcategory") {
+      setSubcategoryForm({
+        category: target.category || "",
+        name: target.name || "",
+        brand: target.brand || BRAND_OPTIONS[0],
+        items: String(target.items ?? 0),
+        status: target.status || "Active",
+      });
+    } else if (tab === "brand") {
+      setBrandForm({
+        ...EMPTY_BRAND_FORM,
+        name: target.name || "",
+        code: target.code || target.id || "",
+        logoPreview: target.logoPreview || "",
+        category: target.category || "",
+        description: target.description || "",
+        manufacturer: target.manufacturer || "",
+        website: target.website || "",
+        contactPerson: target.contactPerson || "",
+        contactNumber: target.contactNumber || "",
+        email: target.email || "",
+        status: target.status || "Active",
+      });
+    } else if (tab === "product") {
+      setProductForm({
+        id: target.id || "",
+        name: target.name || "",
+        category: target.category || "",
+        subcategory: target.subcategory || "",
+        brand: target.brand || BRAND_OPTIONS[0],
+        unit: target.unit || "Piece",
+        variants: target.variants || "",
+        stock: String(target.stock ?? 0),
+        price: String(target.price || "").replace(/^₹/, ""),
+        status: target.status || "Active",
+      });
+    }
+
+    setIsAddModalOpen(true);
+  };
+
+  const handleDeleteRow = (tab, id) => {
+    if (tab === "category") {
+      setCategories((prev) => prev.filter((item) => item.id !== id));
+    } else if (tab === "subcategory") {
+      setSubcategories((prev) => prev.filter((item) => item.id !== id));
+    } else if (tab === "brand") {
+      setBrands((prev) => prev.filter((item) => item.id !== id));
+    } else if (tab === "product") {
+      setProducts((prev) => prev.filter((item) => item.id !== id));
+    }
+  };
+
+  const tableConfig = useMemo(() => {
+    if (activeTab === "category") {
+      return {
+        columns: ["CATEGORY", "SHORT NAME", "STATUS", "ACTIONS"],
+        rows: filteredCategories.map((row) => ({
+          key: row.id,
+          id: row.id,
+          cells: [row.name, row.shortName || "-"],
+          status: row.status || "Active",
+          canDelete: true,
+        })),
+      };
+    }
+
+    if (activeTab === "subcategory") {
+      return {
+        columns: ["CATEGORY", "SUBCATEGORY NAME", "STATUS", "ACTIONS"],
+        rows: filteredSubcategories.map((row) => ({
+          key: row.id,
+          id: row.id,
+          cells: [row.category, row.name],
+          status: row.status || "Active",
+          canDelete: true,
+        })),
+      };
+    }
+
+    if (activeTab === "brand") {
+      return {
+        columns: ["BRAND NAME", "CATEGORY", "STATUS", "ACTIONS"],
+        rows: filteredBrands.map((row) => ({
+          key: row.id,
+          id: row.id,
+          cells: [row.name, row.category || "-"],
+          status: row.status || "Active",
+          canDelete: true,
+        })),
+      };
+    }
+
+    if (activeTab === "unit") {
+      return {
+        columns: ["ID", "UNIT NAME", "CODE", "DECIMALS", "CATEGORY", "BRAND"],
+        rows: filteredUnits.map((row) => ({
+          key: row.id,
+          id: row.id,
+          cells: [row.id, row.name, row.shortCode, row.precision, row.category],
+          trailingCell: row.brand,
+          status: null,
+          canDelete: false,
+        })),
+      };
+    }
+
+    if (activeTab === "variants") {
+      return {
+        columns: ["ID", "ATTRIBUTE", "VALUES", "CATEGORY", "BRAND"],
+        rows: filteredVariants.map((row) => ({
+          key: row.id,
+          id: row.id,
+          cells: [row.id, row.attribute, row.values, row.category],
+          trailingCell: row.brand,
+          status: null,
+          canDelete: false,
+        })),
+      };
+    }
+
+    return {
+      columns: ["SKU", "PRODUCT NAME", "STATUS", "ACTIONS"],
+      rows: filteredProducts.map((row) => ({
+        key: row.id,
+        id: row.id,
+        cells: [row.id, row.name],
+        status: row.status || "Active",
+        canDelete: true,
+      })),
+    };
+  }, [
+    activeTab,
+    filteredCategories,
+    filteredSubcategories,
+    filteredBrands,
+    filteredUnits,
+    filteredVariants,
+    filteredProducts,
+  ]);
+
+  const totalRows = tableConfig.rows.length;
+  const totalPages = Math.max(1, Math.ceil(totalRows / pageSize));
+  const safePage = Math.min(currentPage, totalPages);
+  const startIndex = (safePage - 1) * pageSize;
+  const paginatedRows = useMemo(
+    () => tableConfig.rows.slice(startIndex, startIndex + pageSize),
+    [tableConfig.rows, startIndex, pageSize]
+  );
+
+  const openAddModal = () => {
+    setFormError("");
+    setEditingRow(null);
+    if (activeTab === "product") {
+      setProductForm({
+        ...EMPTY_PRODUCT_FORM,
+        id: `PRD-${101 + products.length}`,
+        category: categoryOptions[0] || "",
+      });
+    } else if (activeTab === "category") {
+      setCategoryForm(EMPTY_CATEGORY_FORM);
+    } else if (activeTab === "subcategory") {
+      setSubcategoryForm({
+        ...EMPTY_SUBCATEGORY_FORM,
+        category: categoryOptions[0] || "",
+      });
+    } else if (activeTab === "brand") {
+      setBrandForm({
+        ...EMPTY_BRAND_FORM,
+        category: categoryOptions[0] || "",
+      });
+    }
     setIsAddModalOpen(true);
   };
 
   const closeAddModal = () => {
     setIsAddModalOpen(false);
+    setEditingRow(null);
     setFormError("");
   };
 
@@ -368,6 +581,155 @@ const openAddModal = () => {
 
   const handleAddProductSubmit = (e) => {
     e.preventDefault();
+    const isEditing = editingRow?.tab === activeTab;
+
+    if (activeTab === "category") {
+      if (!categoryForm.name.trim()) {
+        setFormError("Category Name is required.");
+        return;
+      }
+      if (isEditing) {
+        setCategories((prev) =>
+          prev.map((item) =>
+            item.id === editingRow.id
+              ? {
+                  ...item,
+                  name: categoryForm.name.trim(),
+                  shortName:
+                    categoryForm.shortName.trim() ||
+                    categoryForm.name.trim().slice(0, 3).toLowerCase(),
+                  status: categoryForm.status || "Active",
+                }
+              : item
+          )
+        );
+      } else {
+        setCategories((prev) => [
+          {
+            id: `CAT-${String(prev.length + 1).padStart(2, "0")}`,
+            name: categoryForm.name.trim(),
+            shortName:
+              categoryForm.shortName.trim() ||
+              categoryForm.name.trim().slice(0, 3).toLowerCase(),
+            subcategories: 0,
+            products: 0,
+            status: categoryForm.status || "Active",
+          },
+          ...prev,
+        ]);
+      }
+      closeAddModal();
+      return;
+    }
+
+    if (activeTab === "subcategory") {
+      if (!subcategoryForm.category.trim() || !subcategoryForm.name.trim()) {
+        setFormError("Parent Category and Subcategory Name are required.");
+        return;
+      }
+      if (isEditing) {
+        setSubcategories((prev) =>
+          prev.map((item) =>
+            item.id === editingRow.id
+              ? {
+                  ...item,
+                  name: subcategoryForm.name.trim(),
+                  category: subcategoryForm.category.trim(),
+                  brand: subcategoryForm.brand,
+                  items: Number(subcategoryForm.items || 0),
+                  status: subcategoryForm.status || "Active",
+                }
+              : item
+          )
+        );
+      } else {
+        setSubcategories((prev) => [
+          {
+            id: `SUB-${String(prev.length + 1).padStart(2, "0")}`,
+            name: subcategoryForm.name.trim(),
+            category: subcategoryForm.category.trim(),
+            brand: subcategoryForm.brand,
+            items: Number(subcategoryForm.items || 0),
+            status: subcategoryForm.status || "Active",
+          },
+          ...prev,
+        ]);
+      }
+      closeAddModal();
+      return;
+    }
+
+    if (activeTab === "brand") {
+      const name = brandForm.name.trim();
+      const code = brandForm.code.trim();
+      const category = brandForm.category.trim();
+      const status = brandForm.status.trim();
+
+      if (!name || !code || !category || !status) {
+        setFormError(
+          "Brand Name, Brand Code, Brand Category, and Status are required."
+        );
+        return;
+      }
+
+      const duplicateCode = brands.some(
+        (b) =>
+          (!isEditing || b.id !== editingRow.id) &&
+          String(b.code || b.id || "").toLowerCase() === code.toLowerCase()
+      );
+      if (duplicateCode) {
+        setFormError("A brand with this Brand Code already exists.");
+        return;
+      }
+
+      const email = brandForm.email.trim();
+      if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        setFormError("Please enter a valid email address.");
+        return;
+      }
+
+      const website = brandForm.website.trim();
+      if (website) {
+        try {
+          const parsed = new URL(website);
+          if (!["http:", "https:"].includes(parsed.protocol)) {
+            setFormError("Website URL must start with http:// or https://.");
+            return;
+          }
+        } catch {
+          setFormError("Please enter a valid Website URL.");
+          return;
+        }
+      }
+
+      const brandPayload = {
+        id: code,
+        name,
+        code,
+        logoPreview: brandForm.logoPreview,
+        description: brandForm.description.trim(),
+        category,
+        manufacturer: brandForm.manufacturer.trim(),
+        website,
+        contactPerson: brandForm.contactPerson.trim(),
+        contactNumber: String(brandForm.contactNumber || "").trim(),
+        email,
+        origin: brandForm.manufacturer.trim() || "-",
+        status,
+      };
+
+      if (isEditing) {
+        setBrands((prev) =>
+          prev.map((item) =>
+            item.id === editingRow.id ? { ...item, ...brandPayload } : item
+          )
+        );
+      } else {
+        setBrands((prev) => [{ ...brandPayload, products: 0 }, ...prev]);
+      }
+      closeAddModal();
+      return;
+    }
 
     if (!productForm.id.trim() || !productForm.name.trim() || !productForm.price.trim()) {
       setFormError("SKU, Product Name, and Price are required.");
@@ -379,10 +741,10 @@ const openAddModal = () => {
       ? productForm.price.trim()
       : `₹${productForm.price.trim()}`;
 
-    const newProduct = {
+    const productPayload = {
       id: productForm.id.trim(),
       name: productForm.name.trim(),
-      category: productForm.category,
+      category: productForm.category || "-",
       subcategory: productForm.subcategory.trim() || "-",
       brand: productForm.brand,
       unit: productForm.unit.trim() || "Piece",
@@ -392,13 +754,19 @@ const openAddModal = () => {
       status: productForm.status,
     };
 
-    setProducts((prev) => [newProduct, ...prev]);
+    if (isEditing) {
+      setProducts((prev) =>
+        prev.map((item) => (item.id === editingRow.id ? productPayload : item))
+      );
+    } else {
+      setProducts((prev) => [productPayload, ...prev]);
+    }
     closeAddModal();
   };
 
   return (
     <div className="pm-page">
-      {/* Top Title Header (matches Payment Management header style) */}
+      {/* Top Title Header */}
       <div className="pm-header">
         <div>
           <h1 className="pm-title">Product Management</h1>
@@ -406,118 +774,59 @@ const openAddModal = () => {
             Manage products, categories, subcategories, brands, units, and variants.
           </p>
         </div>
-
-        
       </div>
 
-      {/* Navbar Box: Left tabs + Right multi-select Category & Brand filters */}
+      {/* Navbar Box: Tabs */}
       <nav className="pm-navbar-box" aria-label="Product Management Navigation">
         <div className="pm-tabs">
           {NAV_TABS.map((tab) => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.id;
             return (
-                                          <button
+              <button
                 key={tab.id}
                 type="button"
-                onClick={() => {
-                  if (tab.id === "category") {
-                    navigate("/categories");
-                    return;
-                  }
-                  if (tab.id === "subcategory") {
-                    navigate("/subcategories");
-                    return;
-                  }
-                  setActiveTab(tab.id);
-                }}
+                onClick={() => setActiveTab(tab.id)}
                 className={`pm-tab-btn ${isActive ? "is-active" : ""}`}
               >
-
-
                 <Icon size={15} />
                 <span>{tab.label}</span>
               </button>
             );
           })}
         </div>
-
-        <div className="pm-filters">
-          <MultiSelectDropdown
-            label="Category"
-            options={CATEGORY_OPTIONS}
-            selected={selectedCategories}
-            onToggle={(val) => toggleSelection(setSelectedCategories, val)}
-            onClear={() => setSelectedCategories([])}
-            isOpen={openDropdown === "category"}
-            onOpenToggle={() =>
-              setOpenDropdown((prev) => (prev === "category" ? null : "category"))
-            }
-            dropdownRef={categoryRef}
-          />
-
-          <MultiSelectDropdown
-            label="Brand"
-            options={BRAND_OPTIONS}
-            selected={selectedBrands}
-            onToggle={(val) => toggleSelection(setSelectedBrands, val)}
-            onClear={() => setSelectedBrands([])}
-            isOpen={openDropdown === "brand"}
-            onOpenToggle={() =>
-              setOpenDropdown((prev) => (prev === "brand" ? null : "brand"))
-            }
-            dropdownRef={brandRef}
-          />
-        </div>
       </nav>
 
-      {/* Active Filter Chips + Search Bar */}
-      <div className="pm-toolbar">
-        <div className="pm-chips">
-          {selectedCategories.map((cat) => (
-            <span key={`cat-${cat}`} className="pm-chip pm-chip--category">
-              Category: {cat}
-              <button
-                type="button"
-                aria-label={`Remove ${cat}`}
-                onClick={() => toggleSelection(setSelectedCategories, cat)}
-              >
-                <X size={12} />
-              </button>
-            </span>
-          ))}
+      {/* Action Bar Below Nav */}
+      <div className="pm-action-bar">
+        <button
+          type="button"
+          className="pm-primary-btn"
+          onClick={openAddModal}
+        >
+          <Plus size={16} />
+          <span>Add {NAV_TABS.find((t) => t.id === activeTab)?.label}</span>
+        </button>
+      </div>
 
-          {selectedBrands.map((brand) => (
-            <span key={`brand-${brand}`} className="pm-chip pm-chip--brand">
-              Brand: {brand}
-              <button
-                type="button"
-                aria-label={`Remove ${brand}`}
-                onClick={() => toggleSelection(setSelectedBrands, brand)}
-              >
-                <X size={12} />
-              </button>
-            </span>
-          ))}
-
-          {hasActiveFilters && (
-            <button type="button" onClick={clearAllFilters} className="pm-reset-link">
-              Reset filters
-            </button>
-          )}
-          
-        </div>
-        
-
-       <div className="pm-toolbar-right">
-          <button
-            type="button"
-            className="pm-primary-btn"
-            onClick={openAddModal}
-          >
-            <Plus size={16} />
-            <span>Add {NAV_TABS.find((t) => t.id === activeTab)?.label}</span>
-          </button>
+      {/* Unified Compact Section Content Table */}
+      <div className="pm-card pm-card--compact">
+        <div className="pm-table-top">
+          <label className="pm-page-size">
+            <span>Show</span>
+            <select
+              value={pageSize}
+              onChange={(e) => setPageSize(Number(e.target.value))}
+              aria-label="Rows per page"
+            >
+              {PAGE_SIZE_OPTIONS.map((size) => (
+                <option key={size} value={size}>
+                  {size}
+                </option>
+              ))}
+            </select>
+            <span>entries</span>
+          </label>
 
           <div className="pm-search-box">
             <Search size={15} className="pm-search-icon" />
@@ -530,249 +839,194 @@ const openAddModal = () => {
             />
           </div>
         </div>
-        
-        
-        
-      </div>
 
-      {/* Section Content Table */}
-      <div className="pm-card">
-        {activeTab === "product" && (
-          <div className="pm-table-wrap">
-            <table className="pm-table">
-              <thead>
+        <div className="pm-table-wrap pm-table-wrap--compact">
+          <table className="pm-table pm-table--compact">
+            <thead>
+              <tr>
+                {tableConfig.columns.map((col) => (
+                  <th key={col}>{col}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {paginatedRows.length === 0 ? (
                 <tr>
-                  <th>SKU</th>
-                  <th>Product Name</th>
-                  <th>Category</th>
-                  <th>Subcategory</th>
-                  <th>Brand</th>
-                  <th>Unit</th>
-                  <th>Variants</th>
-                  <th>Stock</th>
-                  <th>Price</th>
-                  <th>Status</th>
+                  <td colSpan={tableConfig.columns.length} className="pm-empty">
+                    {activeTab === "category" && categories.length === 0
+                      ? 'No categories yet. Click "Add Category" to create one.'
+                      : activeTab === "subcategory" && subcategories.length === 0
+                      ? 'No subcategories yet. Click "Add Subcategory" to create one.'
+                      : activeTab === "brand" && brands.length === 0
+                      ? 'No brands yet. Click "Add Brand" to create one.'
+                      : `No ${activeTab} records match the search query.`}
+                  </td>
                 </tr>
-              </thead>
-              <tbody>
-                {filteredProducts.length === 0 ? (
-                  <tr>
-                    <td colSpan={10} className="pm-empty">
-                      No products match the selected filters.
+              ) : (
+                paginatedRows.map((row) => (
+                  <tr key={row.key}>
+                    {row.cells.map((cell, idx) => (
+                      <td
+                        key={idx}
+                        className={
+                          idx === 0 &&
+                          (activeTab === "product" ||
+                            activeTab === "unit" ||
+                            activeTab === "variants")
+                            ? "pm-mono"
+                            : idx === 1
+                            ? "pm-strong"
+                            : undefined
+                        }
+                      >
+                        {cell}
+                      </td>
+                    ))}
+                    <td>
+                      {row.status ? (
+                        <div className="pm-status-group">
+                          <button
+                            type="button"
+                            role="switch"
+                            aria-checked={row.status !== "Inactive"}
+                            className={`pm-switch ${
+                              row.status !== "Inactive" ? "is-active" : ""
+                            }`}
+                            onClick={() => handleToggleStatus(activeTab, row.id)}
+                          >
+                            <span className="pm-switch-thumb" />
+                          </button>
+                          <span
+                            className={`pm-status-label ${
+                              row.status === "Active"
+                                ? "is-active"
+                                : row.status === "Low Stock"
+                                ? "is-warning"
+                                : row.status === "Out of Stock"
+                                ? "is-danger"
+                                : ""
+                            }`}
+                          >
+                            {row.status}
+                          </span>
+                        </div>
+                      ) : (
+                        row.trailingCell
+                      )}
                     </td>
-                  </tr>
-                ) : (
-                  filteredProducts.map((row) => (
-                    <tr key={row.id}>
-                      <td className="pm-mono">{row.id}</td>
-                      <td className="pm-strong">{row.name}</td>
-                      <td>{row.category}</td>
-                      <td>{row.subcategory}</td>
-                      <td>{row.brand}</td>
-                      <td>{row.unit}</td>
-                      <td>{row.variants}</td>
-                      <td>{row.stock}</td>
-                      <td className="pm-strong">{row.price}</td>
-                      <td>
-                        <span
-                          className={`pm-status ${
-                            row.status === "Active"
-                              ? "is-active"
-                              : row.status === "Low Stock"
-                              ? "is-warning"
-                              : "is-danger"
-                          }`}
+                    {row.canDelete && (
+                      <td className="pm-td--actions">
+                        <button
+                          type="button"
+                          className="pm-menu-btn"
+                          aria-label="Row actions"
+                          aria-expanded={
+                            openMenuRow?.tab === activeTab &&
+                            openMenuRow?.id === row.id
+                          }
+                          onClick={(e) =>
+                            handleOpenRowMenu(e, activeTab, row.id, row.status)
+                          }
                         >
-                          {row.status}
-                        </span>
+                          <MoreVertical size={16} />
+                        </button>
                       </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-        )}
-
-        {activeTab === "category" && (
-          <div className="pm-table-wrap">
-            <table className="pm-table">
-              <thead>
-                <tr>
-                  <th>ID</th>
-                  <th>Category</th>
-                  <th>Subcategories</th>
-                  <th>Products</th>
-                  <th>Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredCategories.length === 0 ? (
-                  <tr>
-                    <td colSpan={5} className="pm-empty">
-                      No categories match the selected filters.
-                    </td>
+                    )}
                   </tr>
-                ) : (
-                  filteredCategories.map((row) => (
-                    <tr key={row.id}>
-                      <td className="pm-mono">{row.id}</td>
-                      <td className="pm-strong">{row.name}</td>
-                      <td>{row.subcategories}</td>
-                      <td>{row.products}</td>
-                      <td>
-                        <span className="pm-status is-active">{row.status}</span>
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-        )}
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
 
-        {activeTab === "subcategory" && (
-          <div className="pm-table-wrap">
-            <table className="pm-table">
-              <thead>
-                <tr>
-                  <th>ID</th>
-                  <th>Subcategory</th>
-                  <th>Category</th>
-                  <th>Brand</th>
-                  <th>Items</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredSubcategories.length === 0 ? (
-                  <tr>
-                    <td colSpan={5} className="pm-empty">
-                      No subcategories match the selected filters.
-                    </td>
-                  </tr>
-                ) : (
-                  filteredSubcategories.map((row) => (
-                    <tr key={row.id}>
-                      <td className="pm-mono">{row.id}</td>
-                      <td className="pm-strong">{row.name}</td>
-                      <td>{row.category}</td>
-                      <td>{row.brand}</td>
-                      <td>{row.items}</td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-        )}
+        {/* Bottom Pagination */}
+        <div className="pm-pagination">
+          <span className="pm-pagination-info">
+            {totalRows === 0
+              ? "Showing 0 entries"
+              : `Showing ${startIndex + 1}–${Math.min(
+                  startIndex + pageSize,
+                  totalRows
+                )} of ${totalRows} entries`}
+          </span>
 
-        {activeTab === "brand" && (
-          <div className="pm-table-wrap">
-            <table className="pm-table">
-              <thead>
-                <tr>
-                  <th>ID</th>
-                  <th>Brand</th>
-                  <th>Primary Category</th>
-                  <th>Products</th>
-                  <th>Origin</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredBrands.length === 0 ? (
-                  <tr>
-                    <td colSpan={5} className="pm-empty">
-                      No brands match the selected filters.
-                    </td>
-                  </tr>
-                ) : (
-                  filteredBrands.map((row) => (
-                    <tr key={row.id}>
-                      <td className="pm-mono">{row.id}</td>
-                      <td className="pm-strong">{row.name}</td>
-                      <td>{row.category}</td>
-                      <td>{row.products}</td>
-                      <td>{row.origin}</td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-        )}
+          <div className="pm-pagination-controls">
+            <button
+              type="button"
+              className="pm-page-btn"
+              disabled={safePage <= 1}
+              onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+            >
+              Prev
+            </button>
 
-        {activeTab === "unit" && (
-          <div className="pm-table-wrap">
-            <table className="pm-table">
-              <thead>
-                <tr>
-                  <th>ID</th>
-                  <th>Unit Name</th>
-                  <th>Code</th>
-                  <th>Decimals</th>
-                  <th>Category</th>
-                  <th>Brand</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredUnits.length === 0 ? (
-                  <tr>
-                    <td colSpan={6} className="pm-empty">
-                      No units match the selected filters.
-                    </td>
-                  </tr>
-                ) : (
-                  filteredUnits.map((row) => (
-                    <tr key={row.id}>
-                      <td className="pm-mono">{row.id}</td>
-                      <td className="pm-strong">{row.name}</td>
-                      <td className="pm-mono">{row.shortCode}</td>
-                      <td>{row.precision}</td>
-                      <td>{row.category}</td>
-                      <td>{row.brand}</td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-        )}
+            {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
+              <button
+                key={page}
+                type="button"
+                className={`pm-page-btn ${page === safePage ? "is-active" : ""}`}
+                onClick={() => setCurrentPage(page)}
+              >
+                {page}
+              </button>
+            ))}
 
-        {activeTab === "variants" && (
-          <div className="pm-table-wrap">
-            <table className="pm-table">
-              <thead>
-                <tr>
-                  <th>ID</th>
-                  <th>Attribute</th>
-                  <th>Values</th>
-                  <th>Category</th>
-                  <th>Brand</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredVariants.length === 0 ? (
-                  <tr>
-                    <td colSpan={5} className="pm-empty">
-                      No variants match the selected filters.
-                    </td>
-                  </tr>
-                ) : (
-                  filteredVariants.map((row) => (
-                    <tr key={row.id}>
-                      <td className="pm-mono">{row.id}</td>
-                      <td className="pm-strong">{row.attribute}</td>
-                      <td>{row.values}</td>
-                      <td>{row.category}</td>
-                      <td>{row.brand}</td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
+            <button
+              type="button"
+              className="pm-page-btn"
+              disabled={safePage >= totalPages}
+              onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+            >
+              Next
+            </button>
           </div>
-        )}
+        </div>
       </div>
+
+      {openMenuRow &&
+        createPortal(
+          <div
+            ref={menuPortalRef}
+            className="pm-menu-portal"
+            role="menu"
+            style={{
+              top: `${openMenuRow.top}px`,
+              left: `${openMenuRow.left}px`,
+              width: "148px",
+            }}
+          >
+            <button
+              type="button"
+              role="menuitem"
+              className="pm-menu-item"
+              disabled={openMenuRow.status === "Inactive"}
+              onClick={() => {
+                const { tab, id } = openMenuRow;
+                setOpenMenuRow(null);
+                handleEditRow(tab, id);
+              }}
+            >
+              <Pencil size={14} />
+              <span>Edit</span>
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              className="pm-menu-item pm-menu-item--danger"
+              disabled={openMenuRow.status === "Inactive"}
+              onClick={() => {
+                const { tab, id } = openMenuRow;
+                setOpenMenuRow(null);
+                handleDeleteRow(tab, id);
+              }}
+            >
+              <Trash2 size={14} />
+              <span>Delete</span>
+            </button>
+          </div>,
+          document.body
+        )}
+
       {isAddModalOpen && (
         <div className="pm-modal-overlay" onClick={closeAddModal}>
           <div
@@ -792,152 +1046,417 @@ const openAddModal = () => {
                 <X size={18} />
               </button>
               <div>
-                
                 <h2 id="add-product-title" className="pm-modal-title">
-                  Add New Product
+                  {editingRow?.tab === activeTab
+                    ? activeTab === "category"
+                      ? "Edit Category"
+                      : activeTab === "subcategory"
+                      ? "Edit Subcategory"
+                      : activeTab === "brand"
+                      ? "Edit Brand"
+                      : "Edit Product"
+                    : activeTab === "category"
+                    ? "Add New Category"
+                    : activeTab === "subcategory"
+                    ? "Add New Subcategory"
+                    : activeTab === "brand"
+                    ? "Add New Brand"
+                    : "Add New Product"}
                 </h2>
                 <p className="pm-modal-subtitle">
-                  Enter product details to add it to your inventory.
+                  {activeTab === "category"
+                    ? "Create a category for products and subcategories."
+                    : activeTab === "subcategory"
+                    ? "Link a subcategory to a parent category."
+                    : activeTab === "brand"
+                    ? "Enter brand details and contact information."
+                    : "Enter product details to add it to your inventory."}
                 </p>
               </div>
-              
             </div>
 
             <form className="pm-modal-form" onSubmit={handleAddProductSubmit}>
               {formError && <div className="pm-form-error">{formError}</div>}
 
-              <div className="pm-form-grid">
-                <div className="pm-form-group">
-                  <label htmlFor="pm-sku">SKU *</label>
-                  <input
-                    id="pm-sku"
-                    name="id"
-                    type="text"
-                    placeholder="e.g. PRD-106"
-                    value={productForm.id}
-                    onChange={handleProductChange}
-                  />
-                </div>
+              {activeTab === "product" && (
+                <div className="pm-form-grid">
+                  <div className="pm-form-group">
+                    <label htmlFor="pm-sku">SKU *</label>
+                    <input
+                      id="pm-sku"
+                      name="id"
+                      type="text"
+                      placeholder="e.g. PRD-106"
+                      value={productForm.id}
+                      onChange={handleProductChange}
+                    />
+                  </div>
 
-                <div className="pm-form-group">
-                  <label htmlFor="pm-name">Product Name *</label>
-                  <input
-                    id="pm-name"
-                    name="name"
-                    type="text"
-                    placeholder="Enter product name"
-                    value={productForm.name}
-                    onChange={handleProductChange}
-                  />
-                </div>
+                  <div className="pm-form-group">
+                    <label htmlFor="pm-name">Product Name *</label>
+                    <input
+                      id="pm-name"
+                      name="name"
+                      type="text"
+                      placeholder="Enter product name"
+                      value={productForm.name}
+                      onChange={handleProductChange}
+                    />
+                  </div>
 
-                <div className="pm-form-group">
-                  <label htmlFor="pm-category">Category</label>
-                  <select
-                    id="pm-category"
-                    name="category"
-                    value={productForm.category}
-                    onChange={handleProductChange}
-                  >
-                    {CATEGORY_OPTIONS.map((cat) => (
-                      <option key={cat} value={cat}>
-                        {cat}
+                  <div className="pm-form-group">
+                    <label htmlFor="pm-category">Category</label>
+                    <select
+                      id="pm-category"
+                      name="category"
+                      value={productForm.category}
+                      onChange={handleProductChange}
+                    >
+                      <option value="">
+                        {categoryOptions.length === 0
+                          ? "Add a category first"
+                          : "Select category"}
                       </option>
-                    ))}
-                  </select>
-                </div>
+                      {categoryOptions.map((cat) => (
+                        <option key={cat} value={cat}>
+                          {cat}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
 
-                <div className="pm-form-group">
-                  <label htmlFor="pm-subcategory">Subcategory</label>
-                  <input
-                    id="pm-subcategory"
-                    name="subcategory"
-                    type="text"
-                    placeholder="e.g. Grains"
-                    value={productForm.subcategory}
-                    onChange={handleProductChange}
-                  />
-                </div>
+                  <div className="pm-form-group">
+                    <label htmlFor="pm-subcategory">Subcategory</label>
+                    <input
+                      id="pm-subcategory"
+                      name="subcategory"
+                      type="text"
+                      placeholder="e.g. Grains"
+                      value={productForm.subcategory}
+                      onChange={handleProductChange}
+                    />
+                  </div>
 
-                <div className="pm-form-group">
-                  <label htmlFor="pm-brand">Brand</label>
-                  <select
-                    id="pm-brand"
-                    name="brand"
-                    value={productForm.brand}
-                    onChange={handleProductChange}
-                  >
-                    {BRAND_OPTIONS.map((brand) => (
-                      <option key={brand} value={brand}>
-                        {brand}
+                  <div className="pm-form-group">
+                    <label htmlFor="pm-brand">Brand</label>
+                    <select
+                      id="pm-brand"
+                      name="brand"
+                      value={productForm.brand}
+                      onChange={handleProductChange}
+                    >
+                      {BRAND_OPTIONS.map((brand) => (
+                        <option key={brand} value={brand}>
+                          {brand}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="pm-form-group">
+                    <label htmlFor="pm-unit">Unit</label>
+                    <input
+                      id="pm-unit"
+                      name="unit"
+                      type="text"
+                      placeholder="Piece, Kg, Bottle..."
+                      value={productForm.unit}
+                      onChange={handleProductChange}
+                    />
+                  </div>
+
+                  <div className="pm-form-group">
+                    <label htmlFor="pm-variants">Variants</label>
+                    <input
+                      id="pm-variants"
+                      name="variants"
+                      type="text"
+                      placeholder="e.g. 5kg, 10kg or S, M, L"
+                      value={productForm.variants}
+                      onChange={handleProductChange}
+                    />
+                  </div>
+
+                  <div className="pm-form-group">
+                    <label htmlFor="pm-stock">Stock</label>
+                    <input
+                      id="pm-stock"
+                      name="stock"
+                      type="number"
+                      min="0"
+                      placeholder="0"
+                      value={productForm.stock}
+                      onChange={handleProductChange}
+                    />
+                  </div>
+
+                  <div className="pm-form-group">
+                    <label htmlFor="pm-price">Price (₹) *</label>
+                    <input
+                      id="pm-price"
+                      name="price"
+                      type="text"
+                      placeholder="e.g. 499"
+                      value={productForm.price}
+                      onChange={handleProductChange}
+                    />
+                  </div>
+
+                  <div className="pm-form-group">
+                    <label htmlFor="pm-status">Status</label>
+                    <select
+                      id="pm-status"
+                      name="status"
+                      value={productForm.status}
+                      onChange={handleProductChange}
+                    >
+                      <option value="Active">Active</option>
+                      <option value="Low Stock">Low Stock</option>
+                      <option value="Out of Stock">Out of Stock</option>
+                    </select>
+                  </div>
+                </div>
+              )}
+
+              {activeTab === "category" && (
+                <div className="pm-form-grid">
+                  <div className="pm-form-group">
+                    <label htmlFor="pm-cat-name">Category Name *</label>
+                    <input
+                      id="pm-cat-name"
+                      type="text"
+                      placeholder="e.g. Beverages"
+                      value={categoryForm.name}
+                      onChange={(e) =>
+                        setCategoryForm((p) => ({ ...p, name: e.target.value }))
+                      }
+                    />
+                  </div>
+
+                  <div className="pm-form-group">
+                    <label htmlFor="pm-cat-short">Short Name</label>
+                    <input
+                      id="pm-cat-short"
+                      type="text"
+                      placeholder="e.g. bev"
+                      value={categoryForm.shortName}
+                      onChange={(e) =>
+                        setCategoryForm((p) => ({ ...p, shortName: e.target.value }))
+                      }
+                    />
+                  </div>
+                </div>
+              )}
+
+              {activeTab === "subcategory" && (
+                <div className="pm-form-grid">
+                  <div className="pm-form-group">
+                    <label htmlFor="pm-sub-cat">Parent Category *</label>
+                    <select
+                      id="pm-sub-cat"
+                      value={subcategoryForm.category}
+                      onChange={(e) =>
+                        setSubcategoryForm((p) => ({ ...p, category: e.target.value }))
+                      }
+                    >
+                      <option value="">
+                        {categoryOptions.length === 0
+                          ? "Add a category first"
+                          : "Select category"}
                       </option>
-                    ))}
-                  </select>
-                </div>
+                      {categoryOptions.map((cat) => (
+                        <option key={cat} value={cat}>
+                          {cat}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
 
-                <div className="pm-form-group">
-                  <label htmlFor="pm-unit">Unit</label>
-                  <input
-                    id="pm-unit"
-                    name="unit"
-                    type="text"
-                    placeholder="Piece, Kg, Bottle..."
-                    value={productForm.unit}
-                    onChange={handleProductChange}
-                  />
+                  <div className="pm-form-group">
+                    <label htmlFor="pm-sub-name">Subcategory Name *</label>
+                    <input
+                      id="pm-sub-name"
+                      type="text"
+                      placeholder="Enter subcategory name"
+                      value={subcategoryForm.name}
+                      onChange={(e) =>
+                        setSubcategoryForm((p) => ({ ...p, name: e.target.value }))
+                      }
+                    />
+                  </div>
                 </div>
+              )}
 
-                <div className="pm-form-group">
-                  <label htmlFor="pm-variants">Variants</label>
-                  <input
-                    id="pm-variants"
-                    name="variants"
-                    type="text"
-                    placeholder="e.g. 5kg, 10kg or S, M, L"
-                    value={productForm.variants}
-                    onChange={handleProductChange}
-                  />
-                </div>
+              {activeTab === "brand" && (
+                <div className="pm-form-grid">
+                  <div className="pm-form-group">
+                    <label htmlFor="pm-brand-name">Brand Name *</label>
+                    <input
+                      id="pm-brand-name"
+                      type="text"
+                      placeholder="Enter brand name"
+                      value={brandForm.name}
+                      onChange={(e) =>
+                        setBrandForm((p) => ({ ...p, name: e.target.value }))
+                      }
+                    />
+                  </div>
 
-                <div className="pm-form-group">
-                  <label htmlFor="pm-stock">Stock</label>
-                  <input
-                    id="pm-stock"
-                    name="stock"
-                    type="number"
-                    min="0"
-                    placeholder="0"
-                    value={productForm.stock}
-                    onChange={handleProductChange}
-                  />
-                </div>
+                  <div className="pm-form-group">
+                    <label htmlFor="pm-brand-code">Brand Code *</label>
+                    <input
+                      id="pm-brand-code"
+                      type="text"
+                      placeholder="e.g. BRD-06"
+                      value={brandForm.code}
+                      onChange={(e) =>
+                        setBrandForm((p) => ({ ...p, code: e.target.value }))
+                      }
+                    />
+                  </div>
 
-                <div className="pm-form-group">
-                  <label htmlFor="pm-price">Price (₹) *</label>
-                  <input
-                    id="pm-price"
-                    name="price"
-                    type="text"
-                    placeholder="e.g. 499"
-                    value={productForm.price}
-                    onChange={handleProductChange}
-                  />
-                </div>
+                  <div className="pm-form-group">
+                    <label htmlFor="pm-brand-logo">Brand Logo</label>
+                    <input
+                      id="pm-brand-logo"
+                      type="file"
+                      accept="image/*"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0] || null;
+                        setBrandForm((p) => ({
+                          ...p,
+                          logo: file,
+                          logoPreview: file ? URL.createObjectURL(file) : "",
+                        }));
+                      }}
+                    />
+                  </div>
 
-                <div className="pm-form-group">
-                  <label htmlFor="pm-status">Status</label>
-                  <select
-                    id="pm-status"
-                    name="status"
-                    value={productForm.status}
-                    onChange={handleProductChange}
-                  >
-                    <option value="Active">Active</option>
-                    <option value="Low Stock">Low Stock</option>
-                    <option value="Out of Stock">Out of Stock</option>
-                  </select>
+                  <div className="pm-form-group">
+                    <label htmlFor="pm-brand-category">Brand Category *</label>
+                    <select
+                      id="pm-brand-category"
+                      value={brandForm.category}
+                      onChange={(e) =>
+                        setBrandForm((p) => ({ ...p, category: e.target.value }))
+                      }
+                    >
+                      <option value="">
+                        {categoryOptions.length === 0
+                          ? "Add a category first"
+                          : "Select category"}
+                      </option>
+                      {categoryOptions.map((cat) => (
+                        <option key={cat} value={cat}>
+                          {cat}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="pm-form-group">
+                    <label htmlFor="pm-brand-desc">Brand Description</label>
+                    <textarea
+                      id="pm-brand-desc"
+                      rows={2}
+                      placeholder="Enter brand description"
+                      value={brandForm.description}
+                      onChange={(e) =>
+                        setBrandForm((p) => ({ ...p, description: e.target.value }))
+                      }
+                    />
+                  </div>
+
+                  <div className="pm-form-group">
+                    <label htmlFor="pm-brand-manufacturer">Manufacturer Name</label>
+                    <input
+                      id="pm-brand-manufacturer"
+                      type="text"
+                      placeholder="Enter manufacturer name"
+                      value={brandForm.manufacturer}
+                      onChange={(e) =>
+                        setBrandForm((p) => ({ ...p, manufacturer: e.target.value }))
+                      }
+                    />
+                  </div>
+
+                  <div className="pm-form-group">
+                    <label htmlFor="pm-brand-website">Website URL</label>
+                    <input
+                      id="pm-brand-website"
+                      type="url"
+                      placeholder="https://example.com"
+                      value={brandForm.website}
+                      onChange={(e) =>
+                        setBrandForm((p) => ({ ...p, website: e.target.value }))
+                      }
+                    />
+                  </div>
+
+                  <div className="pm-form-group">
+                    <label htmlFor="pm-brand-contact-person">Contact Person</label>
+                    <input
+                      id="pm-brand-contact-person"
+                      type="text"
+                      placeholder="Enter contact person name"
+                      value={brandForm.contactPerson}
+                      onChange={(e) =>
+                        setBrandForm((p) => ({ ...p, contactPerson: e.target.value }))
+                      }
+                    />
+                  </div>
+
+                  <div className="pm-form-group">
+                    <label htmlFor="pm-brand-contact-number">Contact Number</label>
+                    <input
+                      id="pm-brand-contact-number"
+                      type="tel"
+                      inputMode="numeric"
+                      maxLength={10}
+                      pattern="\d{10}"
+                      title="Contact Number must be 10 digits."
+                      placeholder="Enter 10-digit contact number"
+                      value={brandForm.contactNumber}
+                      onChange={(e) => {
+                        const digitsOnly = e.target.value.replace(/\D/g, "").slice(0, 10);
+                        setBrandForm((p) => ({ ...p, contactNumber: digitsOnly }));
+                        e.target.setCustomValidity(
+                          digitsOnly.length > 0 && digitsOnly.length < 10
+                            ? "Contact Number must be 10 digits."
+                            : ""
+                        );
+                      }}
+                    />
+                  </div>
+
+                  <div className="pm-form-group">
+                    <label htmlFor="pm-brand-email">Email Address</label>
+                    <input
+                      id="pm-brand-email"
+                      type="email"
+                      placeholder="name@example.com"
+                      value={brandForm.email}
+                      onChange={(e) =>
+                        setBrandForm((p) => ({ ...p, email: e.target.value }))
+                      }
+                    />
+                  </div>
+
+                  <div className="pm-form-group">
+                    <label htmlFor="pm-brand-status">Status *</label>
+                    <select
+                      id="pm-brand-status"
+                      value={brandForm.status}
+                      onChange={(e) =>
+                        setBrandForm((p) => ({ ...p, status: e.target.value }))
+                      }
+                    >
+                      <option value="Active">Active</option>
+                      <option value="Inactive">Inactive</option>
+                    </select>
+                  </div>
                 </div>
-              </div>
+              )}
 
               <div className="pm-modal-footer">
                 <button
@@ -948,7 +1467,8 @@ const openAddModal = () => {
                   Cancel
                 </button>
                 <button type="submit" className="pm-primary-btn">
-                  Save Product
+                  {editingRow?.tab === activeTab ? "Update" : "Save"}{" "}
+                  {NAV_TABS.find((t) => t.id === activeTab)?.label}
                 </button>
               </div>
             </form>

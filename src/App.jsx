@@ -21,8 +21,7 @@ import Signup from "./pages/Signup";
 import SuperAdminDashboard from "./Components/SuperAdminDashboard";
 import CompanyManagement from "./Components/CompanyManagement";
 import ShopManagement from "./Components/ShopManagement";
-import CategoryManagement from "./Components/CategoryManagement";
-import SubcategoryManagement from "./Components/SubcategoryManagement";
+
 
 
 import GlobalBackground from "./Components/common/GlobalBackground";
@@ -264,15 +263,16 @@ function App() {
             element={<SectionPlaceholder title="User Management" />}
           />
 
-          {/* Category Management */}
+                   {/* Category Management */}
           <Route
             path="/categories"
-            element={<CategoryManagement />}
+            element={<ProductManagement initialTab="category" />}
           />
           <Route
             path="/subcategories"
-            element={<SubcategoryManagement />}
+            element={<ProductManagement initialTab="subcategory" />}
           />
+
 
 
           <Route
@@ -280,9 +280,11 @@ function App() {
             element={<PaymentManagement />}
           />
 
-          <Route path=
-          "/product-management"
-           element={<ProductManagement  title= " Product Management" />} />
+                    <Route
+            path="/product-management"
+            element={<ProductManagement initialTab="product" />}
+          />
+
 
           <Route
             path="/features"
