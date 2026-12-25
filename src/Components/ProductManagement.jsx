@@ -866,12 +866,21 @@ const clearAllFilters = () => {
               </button>
               <div>
                 
-                <h2 id="add-product-title" className="pm-modal-title">
-                  Add New Product
+                                <h2 id="add-product-title" className="pm-modal-title">
+                  {activeTab === "category"
+                    ? "Add New Category"
+                    : activeTab === "subcategory"
+                    ? "Add New Subcategory"
+                    : "Add New Product"}
                 </h2>
                 <p className="pm-modal-subtitle">
-                  Enter product details to add it to your inventory.
+                  {activeTab === "category"
+                    ? "Create a category for products and subcategories."
+                    : activeTab === "subcategory"
+                    ? "Link a subcategory to a parent category."
+                    : "Enter product details to add it to your inventory."}
                 </p>
+
               </div>
               
             </div>
@@ -1049,7 +1058,7 @@ const clearAllFilters = () => {
                 </div>
               )}
 
-              {activeTab === "subcategory" && (
+                            {activeTab === "subcategory" && (
                 <div className="pm-form-grid">
                   <div className="pm-form-group">
                     <label htmlFor="pm-sub-cat">Parent Category *</label>
@@ -1078,32 +1087,16 @@ const clearAllFilters = () => {
                     <input
                       id="pm-sub-name"
                       type="text"
-                      placeholder="e.g. Juices"
+                      placeholder="Enter subcategory name"
                       value={subcategoryForm.name}
                       onChange={(e) =>
                         setSubcategoryForm((p) => ({ ...p, name: e.target.value }))
                       }
                     />
                   </div>
-
-                  <div className="pm-form-group">
-                    <label htmlFor="pm-sub-brand">Brand</label>
-                    <select
-                      id="pm-sub-brand"
-                      value={subcategoryForm.brand}
-                      onChange={(e) =>
-                        setSubcategoryForm((p) => ({ ...p, brand: e.target.value }))
-                      }
-                    >
-                      {BRAND_OPTIONS.map((brand) => (
-                        <option key={brand} value={brand}>
-                          {brand}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
                 </div>
               )}
+
 
               <div className="pm-modal-footer">
                 <button
