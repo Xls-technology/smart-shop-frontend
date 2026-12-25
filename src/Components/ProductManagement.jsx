@@ -216,8 +216,29 @@ export default function ProductManagement({ initialTab = "product" }) {
   const [products, setProducts] = useState(INITIAL_PRODUCTS);
   const [categories, setCategories] = useState(INITIAL_CATEGORIES);
   const [subcategories, setSubcategories] = useState(INITIAL_SUBCATEGORIES);
-  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+    const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [formError, setFormError] = useState("");
+
+  useEffect(() => {
+    if (!isAddModalOpen) return;
+    document.querySelectorAll(".pm-modal-form label").forEach((label) => {
+      if (label.querySelector(".pm-req-star")) return;
+      const text = label.textContent || "";
+      if (!text.trim().endsWith("*")) return;
+      const lastNode = label.lastChild;
+      if (lastNode && lastNode.nodeType === Node.TEXT_NODE) {
+        const idx = lastNode.textContent.lastIndexOf("*");
+        if (idx !== -1) {
+          lastNode.textContent = lastNode.textContent.slice(0, idx);
+          const span = document.createElement("span");
+          span.className = "pm-req-star";
+          span.textContent = "*";
+          label.appendChild(span);
+        }
+      }
+    });
+  }, [isAddModalOpen, activeTab]);
+
   const [productForm, setProductForm] = useState({
     id: "",
     name: "",
