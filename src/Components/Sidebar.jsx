@@ -2,10 +2,11 @@
 import { useState } from "react";
 
 import {
-  Users, Tags, CreditCard, Settings, Package,
+  Users, CreditCard, Settings, Package,
   PackageSearch, BarChart3, X, ChevronRight,
   ChevronLeft, Building2, LayoutDashboard, LogOut
 } from "lucide-react";
+
 
 // Super Admin Menu
 const superAdminMenu = [
@@ -23,18 +24,17 @@ const superAdminMenu = [
 
 // Admin User Menu
 const adminMenu = [
-   { name: "Admin Dashboard", icon: LayoutDashboard, group: "Main" },
-    { name: "Product Management", icon: PackageSearch, group: "Management" },
-      { name: "Category", icon: Tags, group: "Management" },
+  { name: "Admin Dashboard", icon: LayoutDashboard, group: "Main" },
+  { name: "Product Management", icon: PackageSearch, group: "Management" },
   { name: "Inventory", icon: Package, group: "Management" },
   { name: "Reports", icon: BarChart3, group: "Management" }
 ];
+
 
 // Menu Routes
 export const menuRoutes = {
   "Company Management": "/companies",
   "User Management": "/users",
-  "Category": "/categories",
   "Subscriptions": "/subscriptions",
   "Payment Management": "/payments",
   "Product Management": "/product-management",
