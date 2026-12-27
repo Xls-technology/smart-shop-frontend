@@ -719,17 +719,22 @@ export default function ProductManagement({ initialTab = "product" }) {
     }
 
     if (activeTab === "brand") {
-      const name = brandForm.name.trim();
+            const name = brandForm.name.trim();
       const code = brandForm.code.trim();
       const category = brandForm.category.trim();
-      const status = brandForm.status.trim();
+      const existingBrand = isEditing
+        ? brands.find((item) => item.id === editingRow.id)
+        : null;
+      const status =
+        brandForm.status?.trim() || existingBrand?.status || "Active";
 
-      if (!name || !code || !category || !status) {
+      if (!name || !code || !category) {
         setFormError(
-          "Brand Name, Brand Code, Brand Category, and Status are required."
+          "Brand Name, Brand Code, and Brand Category are required."
         );
         return;
       }
+
 
       const duplicateCode = brands.some(
         (b) =>
@@ -1378,7 +1383,7 @@ export default function ProductManagement({ initialTab = "product" }) {
                     />
                   </div>
 
-                  <div className="pm-form-group">
+                                    <div className="pm-form-group">
                     <label htmlFor="pm-brand-logo">Brand Logo</label>
                     <input
                       id="pm-brand-logo"
@@ -1386,6 +1391,18 @@ export default function ProductManagement({ initialTab = "product" }) {
                       accept="image/*"
                       onChange={(e) => {
                         const file = e.target.files?.[0] || null;
+                        const maxBytes = 2 * 1024 * 1024;
+                        if (file && file.size > maxBytes) {
+                          setFormError("Brand Logo must be 2MB or smaller.");
+                          e.target.value = "";
+                          setBrandForm((p) => ({
+                            ...p,
+                            logo: null,
+                            logoPreview: "",
+                          }));
+                          return;
+                        }
+                        setFormError("");
                         setBrandForm((p) => ({
                           ...p,
                           logo: file,
@@ -1394,6 +1411,7 @@ export default function ProductManagement({ initialTab = "product" }) {
                       }}
                     />
                   </div>
+
 
                   <div className="pm-form-group">
                     <label htmlFor="pm-brand-category">Brand Category *</label>
@@ -1505,19 +1523,7 @@ export default function ProductManagement({ initialTab = "product" }) {
                     />
                   </div>
 
-                  <div className="pm-form-group">
-                    <label htmlFor="pm-brand-status">Status *</label>
-                    <select
-                      id="pm-brand-status"
-                      value={brandForm.status}
-                      onChange={(e) =>
-                        setBrandForm((p) => ({ ...p, status: e.target.value }))
-                      }
-                    >
-                      <option value="Active">Active</option>
-                      <option value="Inactive">Inactive</option>
-                    </select>
-                  </div>
+                  
                 </div>
               )}
 
