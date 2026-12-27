@@ -21,7 +21,9 @@ const STORAGE_KEYS = {
   categories: "smartshop_pm_categories_v1",
   subcategories: "smartshop_pm_subcategories_v1",
   brands: "smartshop_pm_brands_v1",
+  variants: "smartshop_pm_variants_v1",
 };
+
 
 const PAGE_SIZE_OPTIONS = [5, 10, 25, 50];
 
@@ -261,6 +263,23 @@ const EMPTY_BRAND_FORM = {
   status: "Active",
 };
 
+const EMPTY_VARIANT_FORM = {
+  variantName: "",
+  sku: "",
+  brand: BRAND_OPTIONS[0],
+  category: "",
+  productName: INITIAL_PRODUCTS[0]?.name || "",
+  size: "",
+  color: "#0f172a",
+  weight: "",
+  unit: UNIT_OPTIONS[0],
+  material: "",
+  modelNumber: "",
+  barcode: "",
+  description: "",
+  status: "Active",
+};
+
 export default function ProductManagement({ initialTab = "product" }) {
   const [activeTab, setActiveTab] = useState(initialTab);
   const [searchQuery, setSearchQuery] = useState("");
@@ -275,10 +294,17 @@ export default function ProductManagement({ initialTab = "product" }) {
   const [subcategories, setSubcategories] = useState(() =>
     readStorage(STORAGE_KEYS.subcategories, INITIAL_SUBCATEGORIES)
   );
-  const [brands, setBrands] = useState(() =>
+    const [brands, setBrands] = useState(() =>
     readStorage(STORAGE_KEYS.brands, INITIAL_BRANDS)
   );
+  const [variants, setVariants] = useState(() =>
+    readStorage(STORAGE_KEYS.variants, INITIAL_VARIANTS)
+  );
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [isVariantModalOpen, setIsVariantModalOpen] = useState(false);
+  const [variantForm, setVariantForm] = useState(EMPTY_VARIANT_FORM);
+  const [variantFormError, setVariantFormError] = useState("");
+
   const [editingRow, setEditingRow] = useState(null);
   const [openMenuRow, setOpenMenuRow] = useState(null);
   const [formError, setFormError] = useState("");
@@ -297,16 +323,22 @@ export default function ProductManagement({ initialTab = "product" }) {
     writeStorage(STORAGE_KEYS.subcategories, subcategories);
   }, [subcategories]);
 
-  useEffect(() => {
+   useEffect(() => {
     writeStorage(STORAGE_KEYS.brands, brands);
   }, [brands]);
+
+  useEffect(() => {
+    writeStorage(STORAGE_KEYS.variants, variants);
+  }, [variants]);
+
 
   useEffect(() => {
     setCurrentPage(1);
   }, [activeTab, searchQuery, pageSize]);
 
-  useEffect(() => {
-    if (!isAddModalOpen) return;
+    useEffect(() => {
+    if (!isAddModalOpen && !isVariantModalOpen) return;
+
     document.querySelectorAll(".pm-modal-form label").forEach((label) => {
       if (label.querySelector(".pm-req-star")) return;
       const text = label.textContent || "";
@@ -323,7 +355,8 @@ export default function ProductManagement({ initialTab = "product" }) {
         }
       }
     });
-  }, [isAddModalOpen, activeTab]);
+    }, [isAddModalOpen, isVariantModalOpen, activeTab]);
+
 
   useEffect(() => {
     if (!openMenuRow) return;
@@ -411,13 +444,21 @@ export default function ProductManagement({ initialTab = "product" }) {
     [searchQuery]
   );
 
-  const filteredVariants = useMemo(
+    const filteredVariants = useMemo(
     () =>
-      VARIANTS_DATA.filter((row) =>
-        matchesSearch([row.id, row.attribute, row.values, row.category, row.brand])
+      variants.filter((row) =>
+        matchesSearch([
+          row.id,
+          row.variantName,
+          row.sku,
+          row.category,
+          row.brand,
+          row.productName,
+        ])
       ),
-    [searchQuery]
+    [variants, searchQuery]
   );
+
 
   const handleToggleStatus = (tab, id) => {
     const flip = (items) =>
@@ -430,8 +471,10 @@ export default function ProductManagement({ initialTab = "product" }) {
     if (tab === "category") setCategories(flip);
     else if (tab === "subcategory") setSubcategories(flip);
     else if (tab === "brand") setBrands(flip);
-    else if (tab === "product") setProducts(flip);
+        else if (tab === "product") setProducts(flip);
+    else if (tab === "variants") setVariants(flip);
   };
+
 
   const handleOpenRowMenu = (e, tab, id, status = "Active") => {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -456,7 +499,10 @@ export default function ProductManagement({ initialTab = "product" }) {
         ? subcategories
         : tab === "brand"
         ? brands
+        : tab === "variants"
+        ? variants
         : products;
+
     const target = list.find((item) => item.id === id);
     if (!target) return;
 
@@ -493,6 +539,14 @@ export default function ProductManagement({ initialTab = "product" }) {
         email: target.email || "",
         status: target.status || "Active",
       });
+        } else if (tab === "variants") {
+      setVariantFormError("");
+      setVariantForm({
+        ...EMPTY_VARIANT_FORM,
+        ...target,
+      });
+      setIsVariantModalOpen(true);
+      return;
     } else if (tab === "product") {
       setProductForm({
         id: target.id || "",
@@ -511,6 +565,7 @@ export default function ProductManagement({ initialTab = "product" }) {
     setIsAddModalOpen(true);
   };
 
+
   const handleDeleteRow = (tab, id) => {
     if (tab === "category") {
       setCategories((prev) => prev.filter((item) => item.id !== id));
@@ -518,9 +573,12 @@ export default function ProductManagement({ initialTab = "product" }) {
       setSubcategories((prev) => prev.filter((item) => item.id !== id));
     } else if (tab === "brand") {
       setBrands((prev) => prev.filter((item) => item.id !== id));
+        } else if (tab === "variants") {
+      setVariants((prev) => prev.filter((item) => item.id !== id));
     } else if (tab === "product") {
       setProducts((prev) => prev.filter((item) => item.id !== id));
     }
+
   };
 
   const tableConfig = useMemo(() => {
@@ -577,19 +635,19 @@ export default function ProductManagement({ initialTab = "product" }) {
       };
     }
 
-    if (activeTab === "variants") {
+        if (activeTab === "variants") {
       return {
-        columns: ["ID", "ATTRIBUTE", "VALUES", "CATEGORY", "BRAND"],
+        columns: ["SKU", "VARIANT NAME", "CATEGORY", "STATUS", "ACTIONS"],
         rows: filteredVariants.map((row) => ({
           key: row.id,
           id: row.id,
-          cells: [row.id, row.attribute, row.values, row.category],
-          trailingCell: row.brand,
-          status: null,
-          canDelete: false,
+          cells: [row.sku || row.id, row.variantName, row.category || "-"],
+          status: row.status || "Active",
+          canDelete: true,
         })),
       };
     }
+
 
     return {
       columns: ["SKU", "PRODUCT NAME", "STATUS", "ACTIONS"],
@@ -636,19 +694,30 @@ export default function ProductManagement({ initialTab = "product" }) {
         ...EMPTY_SUBCATEGORY_FORM,
         category: categoryOptions[0] || "",
       });
-    } else if (activeTab === "brand") {
+        } else if (activeTab === "brand") {
       setBrandForm({
         ...EMPTY_BRAND_FORM,
         category: categoryOptions[0] || "",
       });
+    } else if (activeTab === "variants") {
+      setVariantFormError("");
+      setVariantForm({
+        ...EMPTY_VARIANT_FORM,
+        category: categoryOptions[0] || "",
+        productName: products[0]?.name || "",
+      });
+      setIsVariantModalOpen(true);
+      return;
     }
     setIsAddModalOpen(true);
   };
 
   const closeVariantModal = () => {
     setIsVariantModalOpen(false);
+    setEditingRow(null);
     setVariantFormError("");
   };
+
 
   const handleVariantChange = (e) => {
     const { name, value } = e.target;
@@ -672,8 +741,9 @@ export default function ProductManagement({ initialTab = "product" }) {
       return;
     }
 
-    const newVariant = {
-      id: `VAR-${101 + variants.length}`,
+        const isEditing = editingRow?.tab === "variants";
+    const payload = {
+      id: isEditing ? editingRow.id : `VAR-${101 + variants.length}`,
       variantName: variantForm.variantName.trim(),
       sku: variantForm.sku.trim(),
       brand: variantForm.brand,
@@ -690,9 +760,16 @@ export default function ProductManagement({ initialTab = "product" }) {
       status: variantForm.status,
     };
 
-    setVariants((prev) => [newVariant, ...prev]);
+    if (isEditing) {
+      setVariants((prev) =>
+        prev.map((item) => (item.id === editingRow.id ? payload : item))
+      );
+    } else {
+      setVariants((prev) => [payload, ...prev]);
+    }
     closeVariantModal();
   };
+
   
   const closeAddModal = () => {
     setIsAddModalOpen(false);
@@ -1621,8 +1698,9 @@ export default function ProductManagement({ initialTab = "product" }) {
               </button>
               <div>
                 <h2 id="add-variant-title" className="pm-modal-title">
-                  Add New Variant
+                  {editingRow?.tab === "variants" ? "Edit Variant" : "Add New Variant"}
                 </h2>
+
                 <p className="pm-modal-subtitle">
                   Enter variant specifications to link it with a product.
                 </p>
@@ -1679,18 +1757,24 @@ export default function ProductManagement({ initialTab = "product" }) {
 
                   <div className="pm-form-group">
                     <label htmlFor="var-category">Product Category *</label>
-                    <select
+                                        <select
                       id="var-category"
                       name="category"
                       value={variantForm.category}
                       onChange={handleVariantChange}
                     >
-                      {CATEGORY_OPTIONS.map((c) => (
+                      <option value="">
+                        {categoryOptions.length === 0
+                          ? "Add a category first"
+                          : "Select category"}
+                      </option>
+                      {categoryOptions.map((c) => (
                         <option key={c} value={c}>
                           {c}
                         </option>
                       ))}
                     </select>
+
                   </div>
 
                   <div className="pm-form-group">
@@ -1847,8 +1931,9 @@ export default function ProductManagement({ initialTab = "product" }) {
                   Cancel
                 </button>
                 <button type="submit" className="pm-primary-btn">
-                  Save Variant
+                  {editingRow?.tab === "variants" ? "Update Variant" : "Save Variant"}
                 </button>
+
               </div>
             </form>
           </div>
