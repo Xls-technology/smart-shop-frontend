@@ -874,7 +874,8 @@ export default function ProductManagement({ initialTab = "product" }) {
       </div>
 
       {/* Unified Compact Section Content Table */}
-      <div className="pm-card pm-card--compact">
+      <div className="pm-card pm-card--compact" data-tab={activeTab}>
+
         <div className="pm-table-top">
           <label className="pm-page-size">
             <span>Show</span>
@@ -933,23 +934,32 @@ export default function ProductManagement({ initialTab = "product" }) {
               ) : (
                 paginatedRows.map((row) => (
                   <tr key={row.key}>
-                    {row.cells.map((cell, idx) => (
-                      <td
-                        key={idx}
-                        className={
-                          idx === 0 &&
-                          (activeTab === "product" ||
-                            activeTab === "unit" ||
-                            activeTab === "variants")
-                            ? "pm-mono"
-                            : idx === 1
-                            ? "pm-strong"
-                            : undefined
-                        }
-                      >
-                        {cell}
-                      </td>
-                    ))}
+                    {row.cells.map((cell, idx) => {
+                      const isMono =
+                        idx === 0 &&
+                        (activeTab === "product" ||
+                          activeTab === "unit" ||
+                          activeTab === "variants");
+
+                      const isBold =
+                        (activeTab === "product" && idx === 1) ||
+                        (activeTab === "category" && idx === 0) ||
+                        (activeTab === "subcategory" && idx === 1) ||
+                        (activeTab === "brand" && idx === 0) ||
+                        (activeTab === "variants" && idx === 1);
+
+                      const cellClass = isBold
+                        ? "pm-strong"
+                        : isMono
+                        ? "pm-mono"
+                        : undefined;
+
+                      return (
+                        <td key={idx} className={cellClass}>
+                          {cell}
+                        </td>
+                      );
+                    })}
                     <td>
                       {row.status ? (
                         <div className="pm-status-group">
