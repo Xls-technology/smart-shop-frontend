@@ -295,6 +295,7 @@
 import { useState } from "react";
 
 import {
+<<<<<<< HEAD
   Users,
   Tags,
   CreditCard,
@@ -309,7 +310,13 @@ import {
   LayoutDashboard,
   LogOut,
   ShoppingCart
+=======
+  Users, CreditCard, Settings, Package,
+  PackageSearch, BarChart3, X, ChevronRight,
+  ChevronLeft, Building2, LayoutDashboard, LogOut
+>>>>>>> 7d203d0b99ecfd35f8de7688665d2ab9a9216a68
 } from "lucide-react";
+
 
 // Super Admin Menu
 const superAdminMenu = [
@@ -327,16 +334,19 @@ const superAdminMenu = [
 const adminMenu = [
   { name: "Admin Dashboard", icon: LayoutDashboard, group: "Main" },
   { name: "Product Management", icon: PackageSearch, group: "Management" },
+<<<<<<< HEAD
   { name: "Category", icon: Tags, group: "Management" },
+=======
+>>>>>>> 7d203d0b99ecfd35f8de7688665d2ab9a9216a68
   { name: "Inventory", icon: Package, group: "Management" },
   { name: "Reports", icon: BarChart3, group: "Management" }
 ];
+
 
 // Menu Routes
 export const menuRoutes = {
   "Company Management": "/companies",
   "User Management": "/users",
-  "Category": "/categories",
   "Subscriptions": "/subscriptions",
   "Payment Management": "/payments",
   "Product Management": "/product-management",
