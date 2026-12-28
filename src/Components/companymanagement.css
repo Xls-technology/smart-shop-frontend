@@ -401,3 +401,263 @@
   opacity: 0.45;
   cursor: not-allowed;
 }
+
+
+/* ===== COMPANY MANAGEMENT DASHBOARD ===== */
+
+.cm-dashboard-banner {
+  min-height: 150px;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 22px;
+  margin-bottom: 18px;
+  border-radius: 18px;
+  background: linear-gradient(110deg, #fff5eb, #ffead8);
+  border: 1px solid #f8e4d2;
+}
+
+
+.cm-banner-icon {
+  width: 90px;
+  height: 90px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: white;
+  border-radius: 18px;
+  font-size: 48px;
+  box-shadow: 0 3px 12px rgba(0,0,0,.07);
+  z-index: 1;
+}
+
+.cm-banner-content {
+  position: relative;
+  z-index: 2;
+}
+
+.cm-banner-content h1 {
+  margin: 0 0 5px;
+  font-size: 30px;
+  font-weight: 750;
+  color: #202b3d;
+}
+
+.cm-banner-content p {
+  margin: 0;
+  font-size: 16px;
+  color: #444;
+}
+
+.cm-breadcrumb {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin-top: 15px;
+  font-size: 14px;
+  color: #4b5563;
+}
+
+.cm-breadcrumb strong {
+  color: #e76517;
+}
+
+/* Building Illustration */
+
+/* Real Building Banner Image */
+
+.cm-dashboard-banner {
+  min-height: 154px;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 22px;
+  margin-bottom: 18px;
+  border-radius: 18px;
+  background: linear-gradient(110deg, #fff5eb, #ffead8);
+  border: 1px solid #f8e4d2;
+}
+
+.cm-dashboard-banner::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 576px;
+  height: 154px;
+  background-image: url("/company-banner-buildings.webp");
+  background-repeat: no-repeat;
+  background-position: right center;
+  background-size: 100% 100%;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* Old CSS Buildings Hide */
+
+.cm-building-art {
+  display: none;
+}
+
+.cm-banner-icon {
+  position: relative;
+  z-index: 2;
+}
+
+.cm-banner-content {
+  position: relative;
+  z-index: 2;
+}
+
+/* Statistics */
+
+.cm-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.cm-stat-card {
+  min-height: 115px;
+  padding: 18px;
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  background: white;
+  border: 1px solid #eeeeee;
+  border-radius: 16px;
+  box-shadow: 0 3px 12px rgba(0,0,0,.05);
+}
+
+.cm-stat-icon {
+  width: 68px;
+  height: 68px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 14px;
+  font-size: 32px;
+  font-weight: bold;
+}
+
+.cm-stat-icon.total {
+  background: #fff0e3;
+  color: #ef741c;
+}
+
+.cm-stat-icon.active {
+  background: #dcfce7;
+  color: #16a34a;
+  font-size: 38px;
+}
+
+.cm-stat-icon.pending {
+  background: #fff4d5;
+  color: #ed941b;
+  font-size: 38px;
+}
+
+.cm-stat-icon.inactive {
+  background: #eeeeef;
+  color: #747b85;
+  font-size: 34px;
+}
+
+.cm-stat-card p {
+  margin: 0 0 4px;
+  font-size: 14px;
+  color: #343a40;
+}
+
+.cm-stat-card h2 {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 750;
+  color: #202938;
+}
+
+.cm-stat-note {
+  display: block;
+  margin-top: 3px;
+  font-size: 12px;
+  color: #777;
+}
+
+.cm-stat-note.green {
+  color: #159447;
+}
+
+.cm-stat-note.orange {
+  color: #e87919;
+}
+
+.cm-stat-note.red {
+  color: #dc2626;
+}
+
+/* Table Card */
+
+.cm-company-table-card {
+  padding: 0;
+  border-radius: 16px;
+  overflow: hidden;
+  background: white;
+  border: 1px solid #e9e9e9;
+  box-shadow: 0 3px 12px rgba(0,0,0,.05);
+}
+
+/* Responsive */
+
+@media (max-width: 1100px) {
+  .cm-stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .cm-building-art {
+    opacity: .3;
+  }
+}
+
+@media (max-width: 650px) {
+  .cm-dashboard-banner {
+    padding: 16px;
+    gap: 12px;
+  }
+
+  .cm-banner-icon {
+    width: 60px;
+    height: 60px;
+    font-size: 32px;
+  }
+
+  .cm-banner-content h1 {
+    font-size: 21px;
+  }
+
+  .cm-banner-content p {
+    font-size: 13px;
+  }
+
+  .cm-building-art {
+    display: none;
+  }
+
+  .cm-stats-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .cm-stat-card {
+    min-height: 95px;
+  }
+}
+
+
+
+
