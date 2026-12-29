@@ -1,30 +1,4 @@
-// import { ArrowUpRight } from "lucide-react";
 
-// function StatCard({ title, value, change, icon: Icon, color }) {
-//   return (
-//     <div
-//       className="rounded-xl p-5 text-white shadow-sm"
-//       style={{ background: color }}
-//     >
-//       <div className="flex items-center justify-between">
-//         <div>
-//           <p className="text-sm text-white/80">{title}</p>
-//           <h3 className="mt-2 text-2xl font-bold">{value}</h3>
-//         </div>
-
-//         <div className="rounded-xl bg-white/15 p-3">
-//           <Icon size={23} />
-//         </div>
-//       </div>
-
-//       <p className="mt-4 text-xs text-white/90">
-//         <ArrowUpRight size={14} className="inline" /> {change}
-//       </p>
-//     </div>
-//   );
-// }
-
-// export default StatCard;
 
 
 
