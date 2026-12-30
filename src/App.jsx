@@ -74,14 +74,15 @@ function DashboardLayout() {
     ) || "Dashboard";
 
   return (
-    <div className="min-h-screen">
+    // <div className="min-h-screen">
+     <div className="relative min-h-screen bg-transparent">
 
       {/* BACKGROUND */}
       <GlobalBackground />
 
       {/* DASHBOARD CONTENT */}
-      <div className="relative z-10 min-h-screen">
-
+      {/* <div className="relative z-10 min-h-screen"> */}
+<div className="relative z-0 min-h-screen">
         <Sidebar
           sidebarOpen={sidebarOpen}
           setSidebarOpen={setSidebarOpen}
