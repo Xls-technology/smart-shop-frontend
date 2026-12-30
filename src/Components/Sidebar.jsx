@@ -395,7 +395,12 @@ import {
   Building2,
   LayoutDashboard,
   LogOut,
+<<<<<<< HEAD
   ShoppingCart,
+=======
+  ShoppingCart
+
+>>>>>>> 6d1cdd23863d39477c1614e3798fd79114840a80
 } from "lucide-react";
 
 // Super Admin Menu

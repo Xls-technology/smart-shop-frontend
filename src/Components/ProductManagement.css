@@ -616,3 +616,38 @@
   color: #dc2626;
   margin-left: 2px;
 }
+
+.pm-form-group--full {
+  grid-column: 1 / -1;
+}
+
+.pm-radio-label {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #334155;
+}
+
+.pm-radio-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 20px;
+  padding-top: 2px;
+}
+
+.pm-radio-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  color: #334155;
+  cursor: pointer;
+}
+
+.pm-radio-option input[type="radio"] {
+  width: auto;
+  margin: 0;
+  accent-color: #ea580c;
+  cursor: pointer;
+}

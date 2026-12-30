@@ -21,6 +21,7 @@ const STORAGE_KEYS = {
   categories: "smartshop_pm_categories_v1",
   subcategories: "smartshop_pm_subcategories_v1",
   brands: "smartshop_pm_brands_v1",
+  units: "smartshop_pm_units_v1",
   variants: "smartshop_pm_variants_v1",
 };
 
@@ -58,7 +59,7 @@ const INITIAL_CATEGORIES = [];
 const INITIAL_SUBCATEGORIES = [];
 const INITIAL_BRANDS = [];
 const INITIAL_PRODUCTS = [];
-const UNITS_DATA = [];
+const INITIAL_UNITS = [];
 const INITIAL_VARIANTS = [];
 
 const BRAND_OPTIONS = [
@@ -80,7 +81,20 @@ const UNIT_OPTIONS = [
   "Pack (pk)",
 ];
 
-const SIZE_OPTIONS = ["XS", "S", "M", "L", "XL", "XXL", "500g", "1kg", "5kg", "10kg", "1.5L", "2.0L"];
+const SIZE_OPTIONS = [
+  "XS",
+  "S",
+  "M",
+  "L",
+  "XL",
+  "XXL",
+  "500g",
+  "1kg",
+  "5kg",
+  "10kg",
+  "1.5L",
+  "2.0L",
+];
 
 const EMPTY_PRODUCT_FORM = {
   id: "",
@@ -124,6 +138,15 @@ const EMPTY_BRAND_FORM = {
   status: "Active",
 };
 
+const EMPTY_UNIT_FORM = {
+  name: "",
+  symbol: "",
+  category: "",
+  description: "",
+  allowDecimal: true,
+  status: "Active",
+};
+
 const EMPTY_VARIANT_FORM = {
   variantName: "",
   sku: "",
@@ -158,6 +181,9 @@ export default function ProductManagement({ initialTab = "product" }) {
   const [brands, setBrands] = useState(() =>
     readStorage(STORAGE_KEYS.brands, INITIAL_BRANDS)
   );
+  const [units, setUnits] = useState(() =>
+    readStorage(STORAGE_KEYS.units, INITIAL_UNITS)
+  );
   const [variants, setVariants] = useState(() =>
     readStorage(STORAGE_KEYS.variants, INITIAL_VARIANTS)
   );
@@ -187,6 +213,10 @@ export default function ProductManagement({ initialTab = "product" }) {
   useEffect(() => {
     writeStorage(STORAGE_KEYS.brands, brands);
   }, [brands]);
+
+  useEffect(() => {
+    writeStorage(STORAGE_KEYS.units, units);
+  }, [units]);
 
   useEffect(() => {
     writeStorage(STORAGE_KEYS.variants, variants);
@@ -251,6 +281,7 @@ export default function ProductManagement({ initialTab = "product" }) {
   const [categoryForm, setCategoryForm] = useState(EMPTY_CATEGORY_FORM);
   const [subcategoryForm, setSubcategoryForm] = useState(EMPTY_SUBCATEGORY_FORM);
   const [brandForm, setBrandForm] = useState(EMPTY_BRAND_FORM);
+  const [unitForm, setUnitForm] = useState(EMPTY_UNIT_FORM);
 
   const categoryOptions = useMemo(
     () => Array.from(new Set(categories.map((c) => c.name).filter(Boolean))),
@@ -276,8 +307,7 @@ export default function ProductManagement({ initialTab = "product" }) {
   );
 
   const filteredCategories = useMemo(
-    () =>
-      categories.filter((row) => matchesSearch([row.name, row.shortName])),
+    () => categories.filter((row) => matchesSearch([row.name, row.shortName])),
     [categories, searchQuery]
   );
 
@@ -297,10 +327,10 @@ export default function ProductManagement({ initialTab = "product" }) {
 
   const filteredUnits = useMemo(
     () =>
-      UNITS_DATA.filter((row) =>
-        matchesSearch([row.id, row.name, row.shortCode, row.category, row.brand])
+      units.filter((row) =>
+        matchesSearch([row.id, row.name, row.shortCode, row.category, row.description])
       ),
-    [searchQuery]
+    [units, searchQuery]
   );
 
   const filteredVariants = useMemo(
@@ -329,6 +359,7 @@ export default function ProductManagement({ initialTab = "product" }) {
     if (tab === "category") setCategories(flip);
     else if (tab === "subcategory") setSubcategories(flip);
     else if (tab === "brand") setBrands(flip);
+    else if (tab === "unit") setUnits(flip);
     else if (tab === "product") setProducts(flip);
     else if (tab === "variants") setVariants(flip);
   };
@@ -356,6 +387,8 @@ export default function ProductManagement({ initialTab = "product" }) {
         ? subcategories
         : tab === "brand"
         ? brands
+        : tab === "unit"
+        ? units
         : tab === "variants"
         ? variants
         : products;
@@ -396,6 +429,18 @@ export default function ProductManagement({ initialTab = "product" }) {
         email: target.email || "",
         status: target.status || "Active",
       });
+    } else if (tab === "unit") {
+      setUnitForm({
+        name: target.name || "",
+        symbol: target.shortCode || "",
+        category: target.category || "",
+        description: target.description || "",
+        allowDecimal:
+          typeof target.allowDecimal === "boolean"
+            ? target.allowDecimal
+            : target.precision === "Yes",
+        status: target.status || "Active",
+      });
     } else if (tab === "variants") {
       setVariantFormError("");
       setVariantForm({
@@ -429,6 +474,8 @@ export default function ProductManagement({ initialTab = "product" }) {
       setSubcategories((prev) => prev.filter((item) => item.id !== id));
     } else if (tab === "brand") {
       setBrands((prev) => prev.filter((item) => item.id !== id));
+    } else if (tab === "unit") {
+      setUnits((prev) => prev.filter((item) => item.id !== id));
     } else if (tab === "variants") {
       setVariants((prev) => prev.filter((item) => item.id !== id));
     } else if (tab === "product") {
@@ -478,14 +525,27 @@ export default function ProductManagement({ initialTab = "product" }) {
 
     if (activeTab === "unit") {
       return {
-        columns: ["ID", "UNIT NAME", "CODE", "DECIMALS", "CATEGORY", "BRAND"],
+        columns: [
+          "ID",
+          "UNIT NAME",
+          "CODE",
+          "DECIMALS",
+          "CATEGORY",
+          "STATUS",
+          "ACTIONS",
+        ],
         rows: filteredUnits.map((row) => ({
           key: row.id,
           id: row.id,
-          cells: [row.id, row.name, row.shortCode, row.precision, row.category],
-          trailingCell: row.brand,
-          status: null,
-          canDelete: false,
+          cells: [
+            row.id,
+            row.name,
+            row.shortCode,
+            row.allowDecimal ? "Yes" : "No",
+            row.category || "-",
+          ],
+          status: row.status || "Active",
+          canDelete: true,
         })),
       };
     }
@@ -553,6 +613,11 @@ export default function ProductManagement({ initialTab = "product" }) {
         ...EMPTY_BRAND_FORM,
         category: categoryOptions[0] || "",
       });
+    } else if (activeTab === "unit") {
+      setUnitForm({
+        ...EMPTY_UNIT_FORM,
+        category: categoryOptions[0] || "",
+      });
     } else if (activeTab === "variants") {
       setVariantFormError("");
       setVariantForm({
@@ -580,7 +645,7 @@ export default function ProductManagement({ initialTab = "product" }) {
   const handleAddVariantSubmit = (e) => {
     e.preventDefault();
 
-        if (
+    if (
       !variantForm.variantName.trim() ||
       !variantForm.sku.trim() ||
       !variantForm.brand ||
@@ -615,7 +680,6 @@ export default function ProductManagement({ initialTab = "product" }) {
       description: variantForm.description.trim() || "-",
       status: variantForm.status || existing?.status || "Active",
     };
-
 
     if (isEditing) {
       setVariants((prev) =>
@@ -719,7 +783,7 @@ export default function ProductManagement({ initialTab = "product" }) {
     }
 
     if (activeTab === "brand") {
-            const name = brandForm.name.trim();
+      const name = brandForm.name.trim();
       const code = brandForm.code.trim();
       const category = brandForm.category.trim();
       const existingBrand = isEditing
@@ -734,7 +798,6 @@ export default function ProductManagement({ initialTab = "product" }) {
         );
         return;
       }
-
 
       const duplicateCode = brands.some(
         (b) =>
@@ -795,7 +858,62 @@ export default function ProductManagement({ initialTab = "product" }) {
       return;
     }
 
-    if (!productForm.id.trim() || !productForm.name.trim() || !productForm.price.trim()) {
+    if (activeTab === "unit") {
+      const name = unitForm.name.trim();
+      const shortCode = unitForm.symbol.trim().toUpperCase();
+      const category = unitForm.category.trim();
+      const existingUnit = isEditing
+        ? units.find((item) => item.id === editingRow.id)
+        : null;
+      const status =
+        unitForm.status?.trim() || existingUnit?.status || "Active";
+
+      if (!name || !shortCode || !category) {
+        setFormError(
+          "Unit Name, Short Name / Symbol, and Unit Category are required."
+        );
+        return;
+      }
+
+      const duplicateCode = units.some(
+        (u) =>
+          (!isEditing || u.id !== editingRow.id) &&
+          String(u.shortCode || "").toLowerCase() === shortCode.toLowerCase()
+      );
+      if (duplicateCode) {
+        setFormError("A unit with this Short Name / Symbol already exists.");
+        return;
+      }
+
+      const unitPayload = {
+        id: isEditing
+          ? editingRow.id
+          : `UNT-${String(units.length + 1).padStart(2, "0")}`,
+        name,
+        shortCode,
+        category,
+        description: unitForm.description.trim(),
+        allowDecimal: Boolean(unitForm.allowDecimal),
+        precision: unitForm.allowDecimal ? "Yes" : "No",
+        status,
+      };
+
+      if (isEditing) {
+        setUnits((prev) =>
+          prev.map((item) => (item.id === editingRow.id ? unitPayload : item))
+        );
+      } else {
+        setUnits((prev) => [unitPayload, ...prev]);
+      }
+      closeAddModal();
+      return;
+    }
+
+    if (
+      !productForm.id.trim() ||
+      !productForm.name.trim() ||
+      !productForm.price.trim()
+    ) {
       setFormError("SKU, Product Name, and Price are required.");
       return;
     }
@@ -875,7 +993,6 @@ export default function ProductManagement({ initialTab = "product" }) {
 
       {/* Unified Compact Section Content Table */}
       <div className="pm-card pm-card--compact" data-tab={activeTab}>
-
         <div className="pm-table-top">
           <label className="pm-page-size">
             <span>Show</span>
@@ -926,6 +1043,8 @@ export default function ProductManagement({ initialTab = "product" }) {
                       ? 'No subcategories yet. Click "Add Subcategory" to create one.'
                       : activeTab === "brand" && brands.length === 0
                       ? 'No brands yet. Click "Add Brand" to create one.'
+                      : activeTab === "unit" && units.length === 0
+                      ? 'No units yet. Click "Add Unit" to create one.'
                       : activeTab === "variants" && variants.length === 0
                       ? 'No variants yet. Click "Add Variants" to create one.'
                       : `No ${activeTab} records match the search query.`}
@@ -946,6 +1065,7 @@ export default function ProductManagement({ initialTab = "product" }) {
                         (activeTab === "category" && idx === 0) ||
                         (activeTab === "subcategory" && idx === 1) ||
                         (activeTab === "brand" && idx === 0) ||
+                        (activeTab === "unit" && idx === 1) ||
                         (activeTab === "variants" && idx === 1);
 
                       const cellClass = isBold
@@ -1132,6 +1252,8 @@ export default function ProductManagement({ initialTab = "product" }) {
                       ? "Edit Subcategory"
                       : activeTab === "brand"
                       ? "Edit Brand"
+                      : activeTab === "unit"
+                      ? "Edit Unit"
                       : "Edit Product"
                     : activeTab === "category"
                     ? "Add New Category"
@@ -1139,6 +1261,8 @@ export default function ProductManagement({ initialTab = "product" }) {
                     ? "Add New Subcategory"
                     : activeTab === "brand"
                     ? "Add New Brand"
+                    : activeTab === "unit"
+                    ? "Add New Unit"
                     : "Add New Product"}
                 </h2>
                 <p className="pm-modal-subtitle">
@@ -1148,6 +1272,8 @@ export default function ProductManagement({ initialTab = "product" }) {
                     ? "Link a subcategory to a parent category."
                     : activeTab === "brand"
                     ? "Enter brand details and contact information."
+                    : activeTab === "unit"
+                    ? "Configure measurement unit details."
                     : "Enter product details to add it to your inventory."}
                 </p>
               </div>
@@ -1319,7 +1445,10 @@ export default function ProductManagement({ initialTab = "product" }) {
                       placeholder="e.g. bev"
                       value={categoryForm.shortName}
                       onChange={(e) =>
-                        setCategoryForm((p) => ({ ...p, shortName: e.target.value }))
+                        setCategoryForm((p) => ({
+                          ...p,
+                          shortName: e.target.value,
+                        }))
                       }
                     />
                   </div>
@@ -1334,7 +1463,10 @@ export default function ProductManagement({ initialTab = "product" }) {
                       id="pm-sub-cat"
                       value={subcategoryForm.category}
                       onChange={(e) =>
-                        setSubcategoryForm((p) => ({ ...p, category: e.target.value }))
+                        setSubcategoryForm((p) => ({
+                          ...p,
+                          category: e.target.value,
+                        }))
                       }
                     >
                       <option value="">
@@ -1358,7 +1490,10 @@ export default function ProductManagement({ initialTab = "product" }) {
                       placeholder="Enter subcategory name"
                       value={subcategoryForm.name}
                       onChange={(e) =>
-                        setSubcategoryForm((p) => ({ ...p, name: e.target.value }))
+                        setSubcategoryForm((p) => ({
+                          ...p,
+                          name: e.target.value,
+                        }))
                       }
                     />
                   </div>
@@ -1393,7 +1528,7 @@ export default function ProductManagement({ initialTab = "product" }) {
                     />
                   </div>
 
-                                    <div className="pm-form-group">
+                  <div className="pm-form-group">
                     <label htmlFor="pm-brand-logo">Brand Logo</label>
                     <input
                       id="pm-brand-logo"
@@ -1422,14 +1557,16 @@ export default function ProductManagement({ initialTab = "product" }) {
                     />
                   </div>
 
-
                   <div className="pm-form-group">
                     <label htmlFor="pm-brand-category">Brand Category *</label>
                     <select
                       id="pm-brand-category"
                       value={brandForm.category}
                       onChange={(e) =>
-                        setBrandForm((p) => ({ ...p, category: e.target.value }))
+                        setBrandForm((p) => ({
+                          ...p,
+                          category: e.target.value,
+                        }))
                       }
                     >
                       <option value="">
@@ -1453,20 +1590,28 @@ export default function ProductManagement({ initialTab = "product" }) {
                       placeholder="Enter brand description"
                       value={brandForm.description}
                       onChange={(e) =>
-                        setBrandForm((p) => ({ ...p, description: e.target.value }))
+                        setBrandForm((p) => ({
+                          ...p,
+                          description: e.target.value,
+                        }))
                       }
                     />
                   </div>
 
                   <div className="pm-form-group">
-                    <label htmlFor="pm-brand-manufacturer">Manufacturer Name</label>
+                    <label htmlFor="pm-brand-manufacturer">
+                      Manufacturer Name
+                    </label>
                     <input
                       id="pm-brand-manufacturer"
                       type="text"
                       placeholder="Enter manufacturer name"
                       value={brandForm.manufacturer}
                       onChange={(e) =>
-                        setBrandForm((p) => ({ ...p, manufacturer: e.target.value }))
+                        setBrandForm((p) => ({
+                          ...p,
+                          manufacturer: e.target.value,
+                        }))
                       }
                     />
                   </div>
@@ -1485,20 +1630,27 @@ export default function ProductManagement({ initialTab = "product" }) {
                   </div>
 
                   <div className="pm-form-group">
-                    <label htmlFor="pm-brand-contact-person">Contact Person</label>
+                    <label htmlFor="pm-brand-contact-person">
+                      Contact Person
+                    </label>
                     <input
                       id="pm-brand-contact-person"
                       type="text"
                       placeholder="Enter contact person name"
                       value={brandForm.contactPerson}
                       onChange={(e) =>
-                        setBrandForm((p) => ({ ...p, contactPerson: e.target.value }))
+                        setBrandForm((p) => ({
+                          ...p,
+                          contactPerson: e.target.value,
+                        }))
                       }
                     />
                   </div>
 
                   <div className="pm-form-group">
-                    <label htmlFor="pm-brand-contact-number">Contact Number</label>
+                    <label htmlFor="pm-brand-contact-number">
+                      Contact Number
+                    </label>
                     <input
                       id="pm-brand-contact-number"
                       type="tel"
@@ -1509,8 +1661,13 @@ export default function ProductManagement({ initialTab = "product" }) {
                       placeholder="Enter 10-digit contact number"
                       value={brandForm.contactNumber}
                       onChange={(e) => {
-                        const digitsOnly = e.target.value.replace(/\D/g, "").slice(0, 10);
-                        setBrandForm((p) => ({ ...p, contactNumber: digitsOnly }));
+                        const digitsOnly = e.target.value
+                          .replace(/\D/g, "")
+                          .slice(0, 10);
+                        setBrandForm((p) => ({
+                          ...p,
+                          contactNumber: digitsOnly,
+                        }));
                         e.target.setCustomValidity(
                           digitsOnly.length > 0 && digitsOnly.length < 10
                             ? "Contact Number must be 10 digits."
@@ -1532,8 +1689,106 @@ export default function ProductManagement({ initialTab = "product" }) {
                       }
                     />
                   </div>
+                </div>
+              )}
 
-                  
+              {activeTab === "unit" && (
+                <div className="pm-form-grid">
+                  <div className="pm-form-group">
+                    <label htmlFor="pm-unit-name">Unit Name *</label>
+                    <input
+                      id="pm-unit-name"
+                      type="text"
+                      placeholder="e.g. Kilogram"
+                      value={unitForm.name}
+                      onChange={(e) =>
+                        setUnitForm((p) => ({ ...p, name: e.target.value }))
+                      }
+                    />
+                  </div>
+
+                  <div className="pm-form-group">
+                    <label htmlFor="pm-unit-symbol">Short Name / Symbol *</label>
+                    <input
+                      id="pm-unit-symbol"
+                      type="text"
+                      placeholder="e.g. KG"
+                      value={unitForm.symbol}
+                      onChange={(e) =>
+                        setUnitForm((p) => ({ ...p, symbol: e.target.value }))
+                      }
+                    />
+                  </div>
+
+                  <div className="pm-form-group pm-form-group--full">
+                    <label htmlFor="pm-unit-category">Unit Category *</label>
+                    <select
+                      id="pm-unit-category"
+                      value={unitForm.category}
+                      onChange={(e) =>
+                        setUnitForm((p) => ({ ...p, category: e.target.value }))
+                      }
+                    >
+                      <option value="">
+                        {categoryOptions.length === 0
+                          ? "Add a category first"
+                          : "Select category"}
+                      </option>
+                      {categoryOptions.map((cat) => (
+                        <option key={cat} value={cat}>
+                          {cat}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="pm-form-group pm-form-group--full">
+                    <label htmlFor="pm-unit-desc">Description</label>
+                    <textarea
+                      id="pm-unit-desc"
+                      rows={3}
+                      placeholder="Enter unit description"
+                      value={unitForm.description}
+                      onChange={(e) =>
+                        setUnitForm((p) => ({
+                          ...p,
+                          description: e.target.value,
+                        }))
+                      }
+                    />
+                  </div>
+
+                  <div className="pm-form-group pm-form-group--full">
+                    <span className="pm-radio-label">Decimal Allowed?</span>
+                    <div
+                      className="pm-radio-group"
+                      role="radiogroup"
+                      aria-label="Decimal Allowed?"
+                    >
+                      <label className="pm-radio-option">
+                        <input
+                          type="radio"
+                          name="pm-unit-decimal"
+                          checked={unitForm.allowDecimal}
+                          onChange={() =>
+                            setUnitForm((p) => ({ ...p, allowDecimal: true }))
+                          }
+                        />
+                        <span>Yes</span>
+                      </label>
+                      <label className="pm-radio-option">
+                        <input
+                          type="radio"
+                          name="pm-unit-decimal"
+                          checked={!unitForm.allowDecimal}
+                          onChange={() =>
+                            setUnitForm((p) => ({ ...p, allowDecimal: false }))
+                          }
+                        />
+                        <span>No</span>
+                      </label>
+                    </div>
+                  </div>
                 </div>
               )}
 
@@ -1575,9 +1830,10 @@ export default function ProductManagement({ initialTab = "product" }) {
               </button>
               <div>
                 <h2 id="add-variant-title" className="pm-modal-title">
-                  {editingRow?.tab === "variants" ? "Edit Variant" : "Add New Variant"}
+                  {editingRow?.tab === "variants"
+                    ? "Edit Variant"
+                    : "Add New Variant"}
                 </h2>
-
                 <p className="pm-modal-subtitle">
                   Enter variant specifications to link it with a product.
                 </p>
@@ -1672,7 +1928,6 @@ export default function ProductManagement({ initialTab = "product" }) {
                       ))}
                     </select>
                   </div>
-
                 </div>
 
                 <div className="pm-section-title"></div>
@@ -1799,7 +2054,9 @@ export default function ProductManagement({ initialTab = "product" }) {
                   Cancel
                 </button>
                 <button type="submit" className="pm-primary-btn">
-                  {editingRow?.tab === "variants" ? "Update Variant" : "Save Variant"}
+                  {editingRow?.tab === "variants"
+                    ? "Update Variant"
+                    : "Save Variant"}
                 </button>
               </div>
             </form>
