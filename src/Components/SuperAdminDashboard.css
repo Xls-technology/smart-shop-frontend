@@ -1,0 +1,218 @@
+/* .smart-welcome-banner {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 310px;
+  width: 100%;
+  overflow: hidden;
+  border-radius: 22px;
+  background: linear-gradient(110deg, #fff7ed, #ffedd5);
+  border: 1px solid #fed7aa;
+}
+
+.smart-welcome-content {
+  position: relative;
+  z-index: 2;
+  width: 52%;
+  padding: 35px 30px;
+}
+
+.smart-welcome-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 12px;
+  border-radius: 30px;
+  background: #ffedd5;
+  color: #ea580c;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.smart-welcome-content h1 {
+  margin-top: 20px;
+  color: #1e293b;
+  font-size: 34px;
+  font-weight: 800;
+}
+
+.smart-welcome-content p {
+  margin-top: 480px;
+  margin-top:12px;
+  color: #64748b;
+  font-size: 15px;
+  line-height: 1.7;
+}
+
+.smart-welcome-breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 22px;
+  color: #9a3412;
+  font-size: 13px;
+}
+.smart-welcome-breadcrumb strong {
+  color: #ea580c;
+}
+
+.smart-welcome-image {
+  position: absolute;
+  inset:0;
+  width: 100%;
+  height: 100%;
+  z-index:1;
+} */
+
+/* .smart-welcome-image img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+}
+
+
+
+@media(max-width:768px){
+    .smart-welcome-banner{
+        min-height:380px;
+    }
+    .smart-welcome-content{
+        width: 100%;
+        padding:24px;
+    }
+    .smart-welcome-content h1{
+        font-size:25px;
+    }
+    .smart-welcome-image img{
+        object-position:65% center;
+        opacity:0.45;
+
+    }
+} 
+
+ */
+
+
+
+ .smart-welcome-banner {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 310px;
+  width: 100%;
+  overflow: hidden;
+  border-radius: 22px;
+  background: linear-gradient(110deg, #fff7ed, #ffedd5);
+  border: 1px solid #fed7aa;
+}
+
+.smart-welcome-content {
+  position: relative;
+  z-index: 3;
+  width: 52%;
+  padding: 35px 30px;
+}
+
+.smart-welcome-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 12px;
+  border-radius: 30px;
+  background: #ffedd5;
+  color: #ea580c;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.smart-welcome-content h1 {
+  margin-top: 20px;
+  max-width: 520px;
+  color: #1e293b;
+  font-size: 34px;
+  font-weight: 800;
+  line-height: 1.3;
+}
+
+.smart-welcome-content p {
+  max-width: 420px;
+  margin-top: 12px;
+  color: #64748b;
+  font-size: 15px;
+  line-height: 1.7;
+}
+
+.smart-welcome-breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 22px;
+  color: #9a3412;
+  font-size: 13px;
+}
+
+.smart-welcome-breadcrumb strong {
+  color: #ea580c;
+}
+
+ .smart-welcome-image {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 65%;
+  height: 100%;
+  z-index: 1;
+  overflow: hidden;
+}
+
+.smart-welcome-image::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background: linear-gradient(
+    to right,
+    #fff7ed 0%,
+    rgba(255, 247, 237, 0.9) 8%,
+    rgba(255, 247, 237, 0.2) 38%,
+    transparent 60%
+  );
+  pointer-events: none;
+}
+
+.smart-welcome-image img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+ 
+  object-position: 75% center;
+  
+}
+
+
+@media (max-width: 768px) {
+  .smart-welcome-banner {
+    min-height: 380px;
+  }
+
+  .smart-welcome-content {
+    width: 100%;
+    padding: 24px;
+  }
+
+  .smart-welcome-content h1 {
+    font-size: 25px;
+  }
+
+  .smart-welcome-image {
+    width: 100%;
+    opacity: 0.25;
+  }
+
+  .smart-welcome-image img {
+    object-position: 70% center;
+  }
+}  
